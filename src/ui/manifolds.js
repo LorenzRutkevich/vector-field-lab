@@ -157,7 +157,8 @@
     html += '<div class="ro-sub">Second fundamental form &nbsp;L, M, N</div><div class="ro-vec">' + fmt(l.L) + ',&nbsp; ' + fmt(l.M) + ',&nbsp; ' + fmt(l.N) + '</div>';
     html += '<div class="ro-line"><span>Gaussian K</span><b>' + fmt(l.K) + '</b><span>mean H</span><b>' + fmt(l.H) + '</b></div>';
     html += '<div class="ro-line"><span>principal κ₁, κ₂</span><b>' + fmt(l.k1) + ',&nbsp; ' + fmt(l.k2) + '</b></div>';
-    html += '<div class="hint-good">Point is <b>' + cls + '</b>.</div>';
+    if (l.singular) html += '<div class="hint-bad">' + T('φ_u × φ_v = 0 here: the parametrization is singular at this point (e.g. a pole), so K, H and the point type cannot be read off in these coordinates.') + '</div>';
+    else html += '<div class="hint-good">Point is <b>' + cls + '</b>.</div>';
     html += '<div class="ro-sub">Global: Gauss–Bonnet</div>';
     html += '<div class="ro-line"><span>area</span><b>' + fmt(g.area) + '</b><span>∮K dA</span><b>' + fmt(g.totalK) + '</b></div>';
     html += '<div class="ro-line"><span>Euler χ = ∮K dA / 2π</span><b>' + fmt(g.chi) + '</b></div>';
@@ -169,7 +170,8 @@
     var gval = mf.fn(gx, gy, gz, 0), grad = Mm.gradAt(mf.fn, gx, gy, gz);
     var gn = Math.sqrt(grad[0] * grad[0] + grad[1] * grad[1] + grad[2] * grad[2]);
     var n = gn > 1e-9 ? [grad[0] / gn, grad[1] / gn, grad[2] / gn] : [0, 0, 0];
-    var onSurf = Math.abs(gval - state.mLevel) < 0.06 * (2 * state.R);
+    /* first-order distance to g = c is |g − c| / |∇g| */
+    var onSurf = Math.abs(gval - state.mLevel) < 0.03 * state.R * gn || Math.abs(gval - state.mLevel) < 1e-9;
     var critAtLevel = false;
     for (var i = 0; i < mf.crit.length; i++) { var cp = mf.crit[i]; if (Math.abs(mf.fn(cp[0], cp[1], cp[2], 0) - state.mLevel) < 0.15) critAtLevel = true; }
     var html = '<div class="ro-line"><span>level c</span><b>' + fmt(state.mLevel) + '</b></div>';

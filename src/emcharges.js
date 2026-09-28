@@ -41,9 +41,20 @@
     };
   }
 
-  /* flux ∮ E·dA over the sphere |r − c| = R (lat–long quadrature; nt×np) */
+  /* flux ∮ E·dA over the sphere |r − c| = R (lat–long quadrature; nt×np).
+     Default resolution adapts: the grid spacing πR/nt is kept below about a
+     quarter of the distance d of the nearest charge to the surface (a charge
+     close to the sphere makes E sharply peaked there), capped at 200×400 nodes. */
   function fluxSphere(charges, cx, cy, cz, R, nt, np) {
-    nt = nt || 24; np = np || 48;
+    if (!nt) {
+      var dmin = Infinity, j;
+      for (j = 0; j < charges.length; j++) {
+        var cj = charges[j], dj = Math.sqrt((cj.x - cx) * (cj.x - cx) + (cj.y - cy) * (cj.y - cy) + (cj.z - cz) * (cj.z - cz));
+        dmin = Math.min(dmin, Math.abs(dj - R));
+      }
+      nt = Math.max(24, Math.min(200, Math.ceil(4 * Math.PI * R / Math.max(dmin, 1e-9))));
+    }
+    np = np || 2 * nt;
     var E = Efield(charges), flux = 0, it, ip;
     for (it = 0; it < nt; it++) {
       var th = Math.PI * (it + 0.5) / nt, st = Math.sin(th), ct = Math.cos(th);

@@ -73,20 +73,23 @@
     var disc = H * H - K; if (disc < 0) disc = 0; disc = Math.sqrt(disc);
     return {
       phi: phi, pu: pu, pv: pv, n: n, E: E, F: F, G: G, L: L, M: M, N: N,
-      K: K, H: H, k1: H + disc, k2: H - disc, dA: Math.sqrt(det > 0 ? det : 0), adOK: adOK
+      K: K, H: H, k1: H + disc, k2: H - disc, dA: Math.sqrt(det > 0 ? det : 0), adOK: adOK,
+      singular: !(det > 1e-18)     /* φ_u × φ_v = 0: the parametrization degenerates here (e.g. a pole) */
     };
   }
 
   /* ---- Surface grid: vertices + per-vertex Gaussian curvature + Gauss–Bonnet */
   function surfaceGrid(fns, u0, u1, v0, v1, res) {
-    var du = (u1 - u0) / (res - 1), dv = (v1 - v0) / (res - 1), S = [], i, j;
-    for (i = 0; i < res; i++) for (j = 0; j < res; j++) {
+    /* sampled one step beyond the box on every side, so each of the res×res nodes
+       gets central differences and the edge rows are integrated too */
+    var du = (u1 - u0) / (res - 1), dv = (v1 - v0) / (res - 1), S = [], i, j, ext = res + 2;
+    for (i = -1; i <= res; i++) for (j = -1; j <= res; j++) {
       var uu = u0 + i * du, vv = v0 + j * dv;
       S.push([fns[0](uu, vv, 0, 0), fns[1](uu, vv, 0, 0), fns[2](uu, vv, 0, 0)]);
     }
-    function at(a, b) { return S[a * res + b]; }
+    function at(a, b) { return S[(a + 1) * ext + (b + 1)]; }
     var K = new Array(res * res), kmin = Infinity, kmax = -Infinity, area = 0, totalK = 0;
-    for (i = 1; i < res - 1; i++) for (j = 1; j < res - 1; j++) {
+    for (i = 0; i < res; i++) for (j = 0; j < res; j++) {
       var pu = scale(sub(at(i + 1, j), at(i - 1, j)), 1 / (2 * du));
       var pv = scale(sub(at(i, j + 1), at(i, j - 1)), 1 / (2 * dv));
       var puu = scale(add(sub(at(i + 1, j), scale(at(i, j), 2)), at(i - 1, j)), 1 / (du * du));
@@ -95,20 +98,22 @@
       var n = normalize(cross(pu, pv));
       var E = dot(pu, pu), F = dot(pu, pv), G = dot(pv, pv), det = E * G - F * F;
       var L = dot(puu, n), M = dot(puv, n), N = dot(pvv, n);
-      var k = det > 1e-18 ? (L * N - M * M) / det : 0, dA = Math.sqrt(det > 0 ? det : 0) * du * dv;
+      /* trapezoid rule: edge rows/columns carry half weight, corners a quarter */
+      var wq = (i === 0 || i === res - 1 ? 0.5 : 1) * (j === 0 || j === res - 1 ? 0.5 : 1);
+      var k = det > 1e-18 ? (L * N - M * M) / det : 0, dA = Math.sqrt(det > 0 ? det : 0) * du * dv * wq;
       K[i * res + j] = k;
       if (isFinite(k)) { if (k < kmin) kmin = k; if (k > kmax) kmax = k; }
       if (isFinite(dA)) { area += dA; if (isFinite(k)) totalK += k * dA; }
     }
-    /* fill boundary curvature from nearest interior so colours don't break */
+    /* where φ is undefined just outside the box, take boundary curvature from the nearest interior node so colours don't break */
     for (i = 0; i < res; i++) for (j = 0; j < res; j++) {
-      if (i === 0 || i === res - 1 || j === 0 || j === res - 1) {
+      if ((i === 0 || i === res - 1 || j === 0 || j === res - 1) && !isFinite(K[i * res + j])) {
         var ci = i < 1 ? 1 : (i > res - 2 ? res - 2 : i), cj = j < 1 ? 1 : (j > res - 2 ? res - 2 : j);
         K[i * res + j] = K[ci * res + cj];
       }
     }
     if (!isFinite(kmin)) { kmin = -1; kmax = 1; }
-    var pos = []; for (i = 0; i < res * res; i++) pos.push(S[i]);
+    var pos = []; for (i = 0; i < res; i++) for (j = 0; j < res; j++) pos.push(at(i, j));
     return { pos: pos, K: K, kmin: kmin, kmax: kmax, area: area, totalK: totalK, chi: totalK / (2 * Math.PI), res: res };
   }
 
@@ -208,15 +213,50 @@
       var m = norm(gradAt(gFn, p[0], p[1], p[2], Math.max(dx, dy, dz) * 0.25));
       mag.push(m); pts.push(p); if (isFinite(m) && m > maxm) maxm = m;
     }
-    var thr = tol != null ? tol : 0.04 * maxm + 1e-9, out = [];
+    /* grid local minima of |∇g| are only candidates: on a coarse grid |∇g| rarely
+       gets small near a critical point, so each is refined by Newton on ∇g = 0 and
+       kept only if it converges inside the box */
+    var thr = tol != null ? tol : Infinity, acc = 1e-6 * (1 + maxm), out = [];
+    var hmin = Math.min(dx, dy, dz), sz = Math.max(dx, dy, dz) * (res - 1);
     function at(a, b, c) { return mag[(a * res + b) * res + c]; }
-    for (i = 1; i < res - 1 && out.length < 16; i++) for (j = 1; j < res - 1; j++) for (k = 1; k < res - 1; k++) {
+    function inside(q) {
+      for (var d = 0; d < 3; d++) if (!(q[d] >= dom.min[d] - 1e-9 * sz && q[d] <= dom.max[d] + 1e-9 * sz)) return false;
+      return true;
+    }
+    for (i = 1; i < res - 1 && out.length < 64; i++) for (j = 1; j < res - 1 && out.length < 64; j++) for (k = 1; k < res - 1 && out.length < 64; k++) {
       var idx = (i * res + j) * res + k, m2 = mag[idx];
       if (!(m2 < thr)) continue;
-      if (m2 <= at(i - 1, j, k) && m2 <= at(i + 1, j, k) && m2 <= at(i, j - 1, k) && m2 <= at(i, j + 1, k) && m2 <= at(i, j, k - 1) && m2 <= at(i, j, k + 1))
-        out.push(pts[idx]);
+      if (!(m2 <= at(i - 1, j, k) && m2 <= at(i + 1, j, k) && m2 <= at(i, j - 1, k) && m2 <= at(i, j + 1, k) && m2 <= at(i, j, k - 1) && m2 <= at(i, j, k + 1))) continue;
+      var q = newtonCritical(gFn, pts[idx], acc, hmin);
+      if (!q || !inside(q)) continue;
+      var dup = false;
+      for (var o = 0; o < out.length && !dup; o++) if (norm(sub(out[o], q)) < 0.25 * hmin) dup = true;
+      if (!dup) out.push(q);
     }
     return out;
+  }
+
+  /* Newton on ∇g = 0 from p (finite-difference Hessian); the converged point, or null */
+  function newtonCritical(gFn, p, acc, hmax) {
+    var q = [p[0], p[1], p[2]], h = 1e-3, it, a;
+    for (it = 0; it < 40; it++) {
+      var gr = gradAt(gFn, q[0], q[1], q[2]);
+      if (!(isFinite(gr[0]) && isFinite(gr[1]) && isFinite(gr[2]))) return null;
+      if (norm(gr) < acc) return q;
+      var Hc = [];
+      for (a = 0; a < 3; a++) {
+        var qp = [q[0], q[1], q[2]], qm = [q[0], q[1], q[2]]; qp[a] += h; qm[a] -= h;
+        Hc.push(scale(sub(gradAt(gFn, qp[0], qp[1], qp[2]), gradAt(gFn, qm[0], qm[1], qm[2])), 1 / (2 * h)));
+      }
+      /* Hc[a] is column a of the Hessian: solve H·d = −∇g by Cramer's rule */
+      var det = dot(Hc[0], cross(Hc[1], Hc[2]));
+      if (!(Math.abs(det) > 1e-14)) return null;
+      var r = scale(gr, -1), d = [dot(r, cross(Hc[1], Hc[2])) / det, dot(Hc[0], cross(r, Hc[2])) / det, dot(Hc[0], cross(Hc[1], r)) / det];
+      var dn = norm(d);
+      if (dn > hmax) d = scale(d, hmax / dn);      /* stay near the grid cell it started in */
+      q = add(q, d);
+    }
+    return norm(gradAt(gFn, q[0], q[1], q[2])) < acc ? q : null;
   }
 
   /* ---- Level curves in the plane: marching squares --------------------------

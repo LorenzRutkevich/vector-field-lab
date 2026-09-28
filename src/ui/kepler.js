@@ -26,6 +26,7 @@
     cur.kepler = { s: { x: state.kpR0, y: 0, vx: 0, vy: state.kpV0 }, trail: [[state.kpR0, 0]], t: 0, maxR: state.kpR0, A0: null };
     var inv = VF.Kepler.invariants(state.kpK, state.kpP, cur.kepler.s);
     cur.kepler.A0 = Math.atan2(inv.Ay, inv.Ax);
+    cur.kepler.Aprev = cur.kepler.A0; cur.kepler.Acum = 0;   /* unwrapped LRL turn since t = 0 */
     renderKepler();
   }
   function renderKepler() {
@@ -75,7 +76,7 @@
       if (inv.a) html += '<div class="hint-good">' + T('Kepler’s laws: 1) an ellipse with the force centre in one focus (e = ') + fmt(inv.e) + T('); 2) dA/dt = L/2 = ') + fmt(inv.L / 2) + T(', constant, equal areas in equal times; 3) T² = 4π²a³/k, here T = ') + fmt(inv.T) + '.</div>';
       else html += '<div class="muted small">' + T('E ≥ 0: an unbound orbit (parabola / hyperbola), the flyby of a comet.') + '</div>';
     } else {
-      var Anow = Math.atan2(inv.Ay, inv.Ax), dphi = Anow - kp.A0;
+      var dphi = kp.Acum || 0;          /* accumulated in frame(): no ±2π jumps, counts full turns */
       html += '<div class="hint-bad">' + T('p ≠ 2: the LRL vector is NOT conserved; the perihelion precesses (rosette orbit). Only 1/r² and the harmonic force close every bound orbit (Bertrand’s theorem).') + '</div>';
       html += '<div class="ro-line"><span>' + T('perihelion advance') + '</span><b>' + fmt(dphi) + ' rad</b></div>';
     }
@@ -127,12 +128,19 @@
     togglePlay: toggleKeplerPlay,
     frame: function () {
       if (!(state.kpPlaying && cur.kepler)) return;
-      var kpq = cur.kepler, kq;
-      for (kq = 0; kq < 4; kq++) {
-        var rr5 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
-        var dt5 = state.kpSpeed * 0.006 * Math.max(0.15, Math.min(1, rr5));
+      /* pacing: 4 × speed·0.006·clamp(r) of orbit time per frame (slower near
+         the centre).  Accuracy: that time is cut into RK4 substeps no longer than
+         0.006·√(r^{p+1}/k), the local orbital time scale, so a close perihelion
+         gets as many steps as a wide one (a fixed floor pumped energy in) */
+      var kpq = cur.kepler, rr5 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
+      var tgt5 = 4 * state.kpSpeed * 0.006 * Math.max(0.15, Math.min(1, rr5)), el5 = 0, ns5 = 0;
+      while (el5 < tgt5 && ns5 < 4000) {
+        var r6 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
+        var dt5 = Math.min(tgt5 - el5, Math.max(1e-9, 0.006 * Math.min(1, Math.sqrt(Math.pow(r6, state.kpP + 1) / state.kpK))));
         kpq.s = VF.Kepler.step(state.kpK, state.kpP, kpq.s, dt5);
-        kpq.t += dt5;
+        kpq.t += dt5; el5 += dt5; ns5++;
+        var iv6 = VF.Kepler.invariants(state.kpK, state.kpP, kpq.s), A6 = Math.atan2(iv6.Ay, iv6.Ax), dA6 = A6 - kpq.Aprev;
+        kpq.Acum += Math.atan2(Math.sin(dA6), Math.cos(dA6)); kpq.Aprev = A6;
       }
       kpq.trail.push([kpq.s.x, kpq.s.y]);
       if (kpq.trail.length > 2600) kpq.trail.shift();

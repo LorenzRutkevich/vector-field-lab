@@ -73,6 +73,8 @@
       if (Math.abs(pc - Math.round(pc)) < 1e-12 && pc < 0 && pc >= -64) {
         var m2 = -Math.round(pc), r2 = C(1, N); for (var q2 = 0; q2 < m2; q2++) r2 = mulJ(r2, u); return divJ(C(1, N), r2);
       }
+      if (Math.abs(pc - Math.round(pc)) < 1e-12 && u[0] < 0)   /* large integer power of a negative base */
+        return scaleJ(expJ(scaleJ(logJ(negJ(u)), pc)), Math.round(pc) % 2 === 0 ? 1 : -1);
       return expJ(scaleJ(logJ(u), pc));            /* fractional exponent (needs u0>0) */
     }
     return expJ(mulJ(p, logJ(u)));                 /* variable exponent */
@@ -88,7 +90,10 @@
       case 'log10': return scaleJ(logJ(args[0]), 1 / Math.LN10);
       case 'log2': return scaleJ(logJ(args[0]), 1 / Math.LN2);
       case 'sqrt': return powJ(args[0], C(0.5, N), N);
-      case 'cbrt': return powJ(args[0], C(1 / 3, N), N);
+      case 'cbrt': {                               /* odd root: cbrt(u) = −cbrt(−u) for u < 0 */
+        if (args[0][0] < 0) return negJ(powJ(negJ(args[0]), C(1 / 3, N), N));
+        return powJ(args[0], C(1 / 3, N), N);
+      }
       case 'sinh': return sinhcoshJ(args[0])[0];
       case 'cosh': return sinhcoshJ(args[0])[1];
       case 'tanh': { var sc2 = sinhcoshJ(args[0]); return divJ(sc2[0], sc2[1]); }

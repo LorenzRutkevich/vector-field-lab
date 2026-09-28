@@ -160,8 +160,8 @@
     var w = this.canvas.clientWidth || 800, h = this.canvas.clientHeight || 600, a = w / Math.max(1, h);
     if (a >= 1) this.set2DBox(-H * a, H * a, -H, H); else this.set2DBox(-H, H, -H / a, H / a);
   };
-  Viz.prototype.enter2D = function () { this.is2D = true; this.groupRoot.visible = false; this.group2D.visible = true; this._applyOrtho2D(); };
-  Viz.prototype.exit2D = function () { this.is2D = false; this.groupRoot.visible = true; this.group2D.visible = false; this._render2D = null; clearGroup(this.group2D); };
+  Viz.prototype.enter2D = function () { this.is2D = true; this.controls.enabled = false; this.groupRoot.visible = false; this.group2D.visible = true; this._applyOrtho2D(); };
+  Viz.prototype.exit2D = function () { this.is2D = false; this.controls.enabled = true; this.groupRoot.visible = true; this.group2D.visible = false; this._render2D = null; clearGroup(this.group2D); };
 
   /* ---- Domain helpers (axes / box / floor grid) --------------------------- */
   Viz.prototype.setDomain = function (R) {

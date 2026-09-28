@@ -41,7 +41,7 @@
     /* common section titles / controls */
     'Presets': 'Voreinstellungen', 'Display': 'Darstellung', 'Show': 'Anzeigen', 'Values': 'Werte',
     'Readout': 'Auswertung', 'Colormap': 'Farbskala', 'Domain ±R': 'Bereich ±R', 'Overlays': 'Überlagerungen',
-    't': 't', 'speed': 'Geschwindigkeit', 'Type': 'Typ', 'Kind': 'Art', 'View': 'Ansicht',
+    't': 't', 'speed': 'Geschwindigkeit', 'Type': 'Typ', 'Kind': 'Art', 'View': 'Ansicht', 'Mode': 'Modus',
     'Parameters': 'Parameter', 'Animate': 'Animieren', 'Evolve': 'Entwickeln',
     '▶ Play': '▶ Abspielen', '❚❚ Pause': '❚❚ Pause', 'Arrow scale': 'Pfeil-Skala',
     'Resolution': 'Auflösung', 'Degree': 'Grad',
@@ -246,8 +246,8 @@
     'distance': 'Abstand',
     'Outlook: beyond the plotted domain the slope keeps growing':
       'Ausblick: jenseits des dargestellten Bereichs wächst die Steigung weiter',
-    'on all of ℝⁿ, f would be continuous but not uniformly continuous (the classic x² behaviour).':
-      'auf ganz ℝⁿ wäre f stetig, aber nicht gleichmäßig stetig (das klassische x²-Verhalten).',
+    'this hints that on all of ℝⁿ, f may fail to be uniformly continuous (the classic x² behaviour); the check only looks as far as 2R, so it is no proof.':
+      'das deutet darauf hin, dass f auf ganz ℝⁿ womöglich nicht gleichmäßig stetig ist (das klassische x²-Verhalten); die Prüfung schaut nur bis 2R, ist also kein Beweis.',
     'The class depends on the domain. Shrink ±R or add constraints and it can change: 1/x is not uniformly continuous on (0, R], but Lipschitz on [1, R].':
       'Die Klasse hängt vom Bereich ab. Ändere ±R oder füge Nebenbedingungen hinzu: 1/x ist auf (0, R] nicht gleichmäßig stetig, auf [1, R] aber Lipschitz-stetig.',
     '√|x| (kink)': '√|x| (Knick)', '1/x (pole)': '1/x (Pol)',
@@ -428,6 +428,10 @@
     'tangent plane at Q': 'Tangentialebene in Q',
     'T_Q M = ker dg(Q): the tangent plane consists of exactly the directions v with ∇g(Q)·v = 0; the total derivative dg sends them to 0, so first-order motion along them stays on the level set.':
       'T_Q M = ker dg(Q): Die Tangentialebene besteht genau aus den Richtungen v mit ∇g(Q)·v = 0; die totale Ableitung dg schickt sie auf 0, Bewegung entlang ihnen bleibt also in erster Ordnung auf der Niveaumenge.',
+    'Rotation in the plane of two equal moments (a symmetric body): neutrally stable, no Dzhanibekov flip. ω only drifts slowly around the symmetry axis (free precession); energy and L stay fixed.':
+      'Drehung in der Ebene zweier gleicher Hauptmomente (symmetrischer Körper): indifferent stabil, kein Dschanibekow-Überschlag. ω wandert nur langsam um die Symmetrieachse (freie Präzession); Energie und L bleiben fest.',
+    'φ_u × φ_v = 0 here: the parametrization is singular at this point (e.g. a pole), so K, H and the point type cannot be read off in these coordinates.':
+      'φ_u × φ_v = 0 hier: die Parametrisierung ist in diesem Punkt singulär (z. B. ein Pol), daher lassen sich K, H und der Punkttyp in diesen Koordinaten nicht ablesen.',
     '∇g ≈ 0 at the footpoint, a singular point: the level set has no well-defined tangent plane there (regular value theorem fails).':
       '∇g ≈ 0 im Fußpunkt, ein singulärer Punkt: Die Niveaumenge hat dort keine wohldefinierte Tangentialebene (der Satz vom regulären Wert greift nicht).',
     'No footpoint on g = c found near P. Move P closer to the surface.':

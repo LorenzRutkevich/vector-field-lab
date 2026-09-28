@@ -86,9 +86,15 @@
       }
       rows.push({ h: h, ratio: any ? maxR : NaN, dir: wd });
     }
+    /* round-off floor: F(P+hv) − F(P) carries ~eps·|F| (plus eps·|P|·|J| from
+       rounding P+hv), which /h reads as a spurious remainder; scale with it */
+    var fs = 0, js = 0, ps = 0;
+    for (i = 0; i < m; i++) { if (Math.abs(F0[i]) > fs) fs = Math.abs(F0[i]); for (j = 0; j < n; j++) if (Math.abs(J[i][j]) > js) js = Math.abs(J[i][j]); }
+    for (j = 0; j < n; j++) if (Math.abs(P[vars[j]] || 0) > ps) ps = Math.abs(P[vars[j]] || 0);
+    var floor = 1e-9 * (1 + (isFinite(fs) ? fs : 0) + (isFinite(js) ? js : 0) * (1 + ps));
     var r1 = rows[0].ratio, r3 = rows[2].ratio, verdict;
     if (!isFinite(r1) || !isFinite(r3)) verdict = null;
-    else if (r3 < 1e-9) verdict = true;             /* linear (remainder ≡ 0) */
+    else if (r3 < floor) verdict = true;            /* linear (remainder ≡ 0 up to round-off) */
     else verdict = r3 <= 0.2 * r1;                  /* decays ∝ h vs stagnates */
     return { rows: rows, differentiable: verdict, worst: rows[2].dir };
   }

@@ -265,7 +265,7 @@
   /* curveAt(t) -> [x,y,z];  fieldAt(x,y,z) -> [u,v,w]. Trapezoid rule. */
   function lineIntegral(curveAt, fieldAt, t0, t1, N) {
     N = N || 500;
-    var pts = [], integrand = [], hd = Math.max(1e-7, (t1 - t0) * 1e-4), dt = (t1 - t0) / N;
+    var pts = [], integrand = [], hd = Math.max(1e-7, Math.abs(t1 - t0) * 1e-4), dt = (t1 - t0) / N, adt = Math.abs(dt);
     var work = 0, arc = 0, unsigned = 0, lo = Infinity, hi = -Infinity, prevDot = 0, prevSpeed = 0;
     for (var i = 0; i <= N; i++) {
       var t = t0 + dt * i;
@@ -276,9 +276,9 @@
       var speed = Math.sqrt(rp[0] * rp[0] + rp[1] * rp[1] + rp[2] * rp[2]);
       pts.push(r); integrand.push(dot);
       if (isFinite(dot)) { if (dot < lo) lo = dot; if (dot > hi) hi = dot; }
-      if (i > 0) {
-        if (isFinite(dot) && isFinite(prevDot)) { work += 0.5 * (dot + prevDot) * dt; unsigned += 0.5 * (Math.abs(dot) + Math.abs(prevDot)) * dt; }
-        if (isFinite(speed) && isFinite(prevSpeed)) arc += 0.5 * (speed + prevSpeed) * dt;
+      if (i > 0) {                    /* t1 < t0 reverses the work's sign, but length / unsigned stay ≥ 0 */
+        if (isFinite(dot) && isFinite(prevDot)) { work += 0.5 * (dot + prevDot) * dt; unsigned += 0.5 * (Math.abs(dot) + Math.abs(prevDot)) * adt; }
+        if (isFinite(speed) && isFinite(prevSpeed)) arc += 0.5 * (speed + prevSpeed) * adt;
       }
       prevDot = dot; prevSpeed = speed;
     }

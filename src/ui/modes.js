@@ -40,7 +40,13 @@
     if (state.mode !== 'modes') return;
     var arr = mdArrays();
     cur.modes = { sol: VF.Modes.solveChain(arr.m, arr.springs, state.mdGl), arr: arr, cf: null, u0: null };
-    if (ctl.mdModeS) { ctl.mdModeS.input.max = arr.m.length; }
+    /* re-bound the mode slider AND pull stale values into range so the thumb,
+       the value box and the excited mode agree (N may have shrunk) */
+    var nm = arr.m.length;
+    state.mdModeN = Math.max(1, Math.min(nm, Math.round(state.mdModeN)));
+    state.mdPluck = Math.max(1, Math.min(nm, Math.round(state.mdPluck)));
+    if (ctl.mdModeS) { ctl.mdModeS.input.max = nm; syncSlider(ctl.mdModeS, state.mdModeN); }
+    if (ctl.mdPluckI) ctl.mdPluckI.value = state.mdPluck;
     mdExcite();
   }
   function mdExcite() {

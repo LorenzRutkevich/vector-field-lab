@@ -14,10 +14,19 @@
   /* trapezoidal integral of samples arr[0..Ni] with spacing dx */
   function trapz(arr, Ni, dx) { var s = 0.5 * (arr[0] + arr[Ni]), k; for (k = 1; k < Ni; k++) s += arr[k]; return s * dx; }
 
+  /* f(x) on an integration grid; a removable singularity such as sin(x)/x at a grid
+     node (0/0 = NaN) is replaced by the mean of its two close neighbours */
+  function sample(fn, x, h) {
+    var v = fn(x);
+    if (isFinite(v)) return v;
+    var a = fn(x - h), b = fn(x + h);
+    return isFinite(a) && isFinite(b) ? 0.5 * (a + b) : v;
+  }
+
   function series(fn, L, Nmax, res) {
     var Ni = 2000, dx = (2 * L) / Ni, i, n;
     var xi = new Array(Ni + 1), fi = new Array(Ni + 1), tmp = new Array(Ni + 1);
-    for (i = 0; i <= Ni; i++) { xi[i] = -L + i * dx; fi[i] = fn(xi[i]); }
+    for (i = 0; i <= Ni; i++) { xi[i] = -L + i * dx; fi[i] = sample(fn, xi[i], 1e-7 * dx); }
     var a = new Array(Nmax + 1), b = new Array(Nmax + 1);
     for (i = 0; i <= Ni; i++) tmp[i] = fi[i];
     a[0] = trapz(tmp, Ni, dx) / L; b[0] = 0;
@@ -59,7 +68,7 @@
   /* Fourier transform magnitude  F(k) = ∫ f(x) e^{−ikx} dx  sampled on [−kmax,kmax] */
   function transform(fn, xmin, xmax, kmax, Nk) {
     var Ni = 1400, dx = (xmax - xmin) / Ni, xi = new Array(Ni + 1), fi = new Array(Ni + 1), i, j;
-    for (i = 0; i <= Ni; i++) { xi[i] = xmin + i * dx; fi[i] = fn(xi[i]); }
+    for (i = 0; i <= Ni; i++) { xi[i] = xmin + i * dx; fi[i] = sample(fn, xi[i], 1e-7 * dx); }
     var k = new Array(Nk), re = new Array(Nk), im = new Array(Nk), mag = new Array(Nk), mmax = 0;
     for (j = 0; j < Nk; j++) {
       var kk = -kmax + 2 * kmax * j / (Nk - 1), sr = 0, si = 0;
@@ -69,6 +78,6 @@
     return { k: k, re: re, im: im, mag: mag, max: mmax };
   }
 
-  VF.Fourier = { series: series, partial: partial, harmonic: harmonic, amplitude: amplitude, parseval: parseval, transform: transform };
+  VF.Fourier = { sample: sample, series: series, partial: partial, harmonic: harmonic, amplitude: amplitude, parseval: parseval, transform: transform };
 
 })(window.VF = window.VF || {});

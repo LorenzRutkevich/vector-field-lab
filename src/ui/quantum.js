@@ -70,8 +70,9 @@
       curves.push({ pts: Vpts, color: Vcol, op: 0.95 });
       for (n = 0; n < k; n++) {
         var psi = sol.psi[n], mx = 0; for (i = 0; i < sol.N; i++) if (Math.abs(psi[i]) > mx) mx = Math.abs(psi[i]); if (mx < 1e-12) mx = 1;
-        var col = SERIES_COLORS[n % SERIES_COLORS.length], pts = [];
+        var col = SERIES_COLORS[n % SERIES_COLORS.length], pts = [[-L, sol.E[n]]];   /* ψ = 0 at the walls ±L */
         for (i = 0; i < sol.N; i++) { var val = state.qmSquare ? sol.E[n] + amp * 1.7 * (psi[i] * psi[i]) / (mx * mx) : sol.E[n] + amp * psi[i] / mx; pts.push([sol.x[i], val]); }
+        pts.push([L, sol.E[n]]);
         hlines.push({ y: sol.E[n], color: col, op: 0.32, label: 'E' + subN(n), labelX: -L + (n % 2 ? 0.10 : 0.02) * 2 * L });
         curves.push({ pts: pts, color: col, op: 0.98 });
       }
@@ -87,8 +88,9 @@
       var Vpts2 = []; for (i = 0; i < NV; i++) Vpts2.push([Vraw[i][0], Math.min(Vraw[i][1], e2max + Math.max(1, Eexp - minV))]);
       curves.push({ pts: Vpts2, color: Vcol, op: 0.95 });
       var dmax = 0; for (i = 0; i < sol.N; i++) if (ev.dens[i] > dmax) dmax = ev.dens[i]; if (dmax < 1e-12) dmax = 1;
-      var pamp = 0.7 * (e2max - Eexp), dp = [];
+      var pamp = 0.7 * (e2max - Eexp), dp = [[-L, Eexp]];                            /* |ψ|² = 0 at the walls */
       for (i = 0; i < sol.N; i++) dp.push([sol.x[i], Eexp + pamp * ev.dens[i] / dmax]);
+      dp.push([L, Eexp]);
       hlines.push({ y: Eexp, color: isLight() ? 0x9aa7bd : 0x8b96ab, op: 0.6, label: '⟨E⟩' });
       curves.push({ pts: dp, color: 0xff5cc8, op: 0.98 });
       markers.push({ x: ev.xmean, y: Eexp, color: 0xffd166, r: 0.018 });
@@ -96,8 +98,9 @@
       var tps = VF.QM.turningPoints(Vfn, Eexp, -L, L);
       for (i = 0; i < tps.length && i < 8; i++) markers.push({ x: tps[i], y: Eexp, color: isLight() ? 0x9aa7bd : 0x8b96ab, r: 0.011 });
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [e2min, e2max], xlabel: 'x', ylabel: 'E', curves: curves, hlines: hlines, markers: markers });
+      var sn1 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN1))), sn2 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN2)));
       setFormula((state.qmMode === 'super'
-        ? 'Superposition &nbsp; ψ = (ψ' + subN(Math.round(state.qmN1)) + ' + ψ' + subN(Math.round(state.qmN2)) + ')/√2'
+        ? 'Superposition &nbsp; ψ = ' + (sn1 === sn2 ? 'ψ' + subN(sn1) : '(ψ' + subN(sn1) + ' + ψ' + subN(sn2) + ')/√2')
         : 'Wave packet &nbsp; ψ(x,t) = Σ cₙ ψₙ e^(−iEₙt)') + ' &nbsp;·&nbsp; V(x) = <b>' + esc(state.qmV) + '</b>');
       setStats('|ψ(x,t)|² · t = ' + fmt(state.qmT) + ' · ⟨E⟩ = ' + fmt(Eexp) + ' · ⟨x⟩ = ' + fmt(ev.xmean) + ' · ‖ψ‖ = ' + fmt(ev.norm));
       cur.qm.lastEexp = Eexp;
@@ -114,7 +117,8 @@
       var n1 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN1)));
       var n2 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN2)));
       var dE = Math.abs(sol.E[n2] - sol.E[n1]);
-      html += '<div class="hint-good">ψ' + subN(n1) + '+ψ' + subN(n2) + ' ' + T('is not stationary: their relative phase turns at') + ' ω = |E' + subN(n2) + '−E' + subN(n1) + '| = ' + fmt(dE) + ', ' + T('so |ψ|² sloshes with the beat period') + ' <b>T = 2π/ΔE ≈ ' + (dE > 1e-12 ? fmt(2 * Math.PI / dE) : '∞') + '</b>. ' + T('A single eigenstate would sit still: quantum motion comes from energy <i>differences</i>.') + '</div>';
+      if (n1 === n2) html += '<div class="hint-good">' + T('A single eigenstate would sit still: quantum motion comes from energy <i>differences</i>.') + '</div>';
+      else html += '<div class="hint-good">ψ' + subN(n1) + '+ψ' + subN(n2) + ' ' + T('is not stationary: their relative phase turns at') + ' ω = |E' + subN(n2) + '−E' + subN(n1) + '| = ' + fmt(dE) + ', ' + T('so |ψ|² sloshes with the beat period') + ' <b>T = 2π/ΔE ≈ ' + (dE > 1e-12 ? fmt(2 * Math.PI / dE) : '∞') + '</b>. ' + T('A single eigenstate would sit still: quantum motion comes from energy <i>differences</i>.') + '</div>';
     } else if (state.qmMode === 'packet' && cur.qm.lastEexp != null) {
       html += '<div class="hint-good">' + T('The packet is a superposition of these eigenstates; each phase rotates at its own rate e^(−iEₙt), so |ψ|² moves. Small grey dots mark the <b>classical turning points</b> V = ⟨E⟩ =') + ' ' + fmt(cur.qm.lastEexp) + ': ' + T('density beyond a barrier top has <b>tunnelled</b>.') + '</div>';
     } else {

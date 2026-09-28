@@ -89,7 +89,7 @@
     var rv = byId('btn-reset'); if (rv) { rv.textContent = T('Reset view'); rv.title = T('reset camera (R)'); }
     var hp = byId('btn-help'); if (hp) hp.textContent = T('Help');
     var th = byId('btn-theme'); if (th) th.title = T('toggle light / dark');
-    var db = byId('diag-badge'); if (db) db.title = T('self-tests');
+    var db = byId('diag-badge'); if (db && !db.classList.contains('fail')) db.title = T('self-tests');   /* keep app.js's list of failing tests */
     var lb = byId('btn-lang'); if (lb) lb.textContent = (VF.I18n.getLang() === 'de') ? 'English' : 'Deutsch';
     if (dom.hudHint) dom.hudHint.innerHTML = T(HUD_3D);      /* initial mode is a 3-D tab; switchMode overrides on change */
     var hbody = byId('help-body');
@@ -97,6 +97,9 @@
   }
   /* empty every panel, rebuild it in the new language, and re-render the active tab */
   function rebuildPanels() {
+    /* the rebuilt play buttons all start as "▶": pause every animation so each
+       button matches its state (otherwise the next click would stop, not start) */
+    for (var sk in state) if (state.hasOwnProperty(sk) && (sk === 'playing' || /Playing$/.test(sk))) state[sk] = false;
     K.resetSliderRegistries();
     K.eachLab(function (L, key) { var h = panelEl(key); if (h) h.innerHTML = ''; });
     buildAllPanels();

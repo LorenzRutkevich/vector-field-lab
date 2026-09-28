@@ -44,7 +44,7 @@
     var a = VF.Waves.project(function (x) { return cu.fn(x, 0, 0, 0); }, L, N);
     /* vertical scale: sample the true evolution over half a fundamental period
        (covers the "hammer" case, where u ≡ 0 at t = 0 and grows) */
-    var ym = 1e-9, amax = 1e-9, i, n, s;
+    var ym = 1e-9, amax = 1e-9, umin = 0, i, n, s;
     if (state.wvEq === 'wave') {
       var T1 = 2 * L / state.wvC;
       for (s = 0; s <= 4; s++) {
@@ -58,7 +58,7 @@
       }
     } else {
       var w0 = VF.Waves.heat(a, state.wvD, L, 0, 160);
-      for (i = 0; i < w0.u.length; i++) if (Math.abs(w0.u[i]) > ym) ym = Math.abs(w0.u[i]);
+      for (i = 0; i < w0.u.length; i++) { if (Math.abs(w0.u[i]) > ym) ym = Math.abs(w0.u[i]); if (w0.u[i] < umin) umin = w0.u[i]; }
       for (n = 0; n < N; n++) if (Math.abs(a[n]) > amax) amax = Math.abs(a[n]);
     }
     var g0 = state.wvEq === 'heat' ? VF.Waves.heat(a, state.wvD, L, 0, 320)
@@ -66,8 +66,10 @@
            : VF.Waves.wave(a, b, state.wvC, L, 0, 320);
     var ghost = [];
     for (i = 0; i < g0.x.length; i++) ghost.push([g0.x[i], state.wvEq === 'schr' ? g0.dens[i] : g0.u[i]]);
-    if (state.wvEq === 'schr') { ym = 1e-9; for (i = 0; i < g0.dens.length; i++) if (g0.dens[i] > ym) ym = g0.dens[i]; }
-    cur.waves = { a: a, b: b, ghost: ghost, ym: ym * 1.15, amax: amax, E0: null };
+    /* Schrödinger draws |ψ|² AND Re ψ on one axis: fit whichever is taller
+       (for |ψ| < 1 the amplitude √|ψ|² exceeds the density) */
+    if (state.wvEq === 'schr') { ym = 1e-9; for (i = 0; i < g0.dens.length; i++) if (g0.dens[i] > ym) ym = g0.dens[i]; ym = Math.max(ym, Math.sqrt(ym)); }
+    cur.waves = { a: a, b: b, ghost: ghost, ym: ym * 1.15, umin: umin, amax: amax, E0: null };
     state.wvT = 0;
     renderWavesView();
   }
@@ -102,7 +104,9 @@
       stats = 't = ' + fmt(t) + ' · c = ' + fmt(state.wvC) + ' · E = ' + fmt(rw.E) + ' (' + T('conserved') + ')';
     }
     var ym = Math.max(cw.ym, 1e-6);
-    var yr = state.wvEq === 'heat' ? [Math.min(0, -0.15 * ym), ym] : [-ym, ym];
+    /* heat obeys the maximum principle: the t = 0 range bounds all t, so the
+       floor only has to reach min u₀ (a small margin when u₀ ≥ 0) */
+    var yr = state.wvEq === 'heat' ? [Math.min(-0.15 * ym, 1.15 * (cw.umin || 0)), ym] : [-ym, ym];
     viz.set2DRange(6.2);
     viz.render2D({ xr: [0, L], yr: yr, xlabel: 'x', ylabel: state.wvEq === 'schr' ? 'ψ' : 'u', curves: curves, hlines: [{ y: 0, op: 0.35 }] });
     setFormula(formula + ' &nbsp;·&nbsp; u₀ = <b>' + esc(state.wvU0) + '</b>');

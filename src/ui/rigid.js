@@ -39,7 +39,13 @@
       /* abstract mode: the sliders ARE the principal moments; body = the box
          with exactly these moments (full sides 2s, m = 1), Q = identity */
       var I = [state.rgI1, state.rgI2, state.rgI3], s = VF.Rigid.boxSides(I);
-      comp = { M: 1, com: [0, 0, 0], ref: [0, 0, 0], I: I.slice(), Q: VF.Bodies.ident3() };
+      /* Euler runs with the moments SORTED (e₁ smallest … e₃ largest, as the axis
+         menu and the readout promise); Q's columns are the matching built axes,
+         so the box is still drawn exactly as built (R₀ = Q ⇒ R·Qᵀ = 1) */
+      var ord = [0, 1, 2].sort(function (a, b) { return I[a] - I[b]; }), Qm = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], km;
+      for (km = 0; km < 3; km++) Qm[ord[km]][km] = 1;
+      if (VF.RigidShapes.det3(Qm) < 0) for (km = 0; km < 3; km++) Qm[km][2] = -Qm[km][2];
+      comp = { M: 1, com: [0, 0, 0], ref: [0, 0, 0], I: [I[ord[0]], I[ord[1]], I[ord[2]]], Q: Qm };
       drawParts = [{ type: 'box', m: 1, dims: [2 * s[0], 2 * s[1], 2 * s[2]], pos: [0, 0, 0] }];
       anchor = 'com';
     } else {
@@ -134,7 +140,12 @@
     var aw = [Math.abs(rg.w[0]), Math.abs(rg.w[1]), Math.abs(rg.w[2])], kx = aw[0] > aw[1] ? (aw[0] > aw[2] ? 0 : 2) : (aw[1] > aw[2] ? 1 : 2);
     var Ik = rg.I[kx], Io = [rg.I[(kx + 1) % 3], rg.I[(kx + 2) % 3]];
     var stable = (Ik - Io[0]) * (Ik - Io[1]) > 0;
-    html += stable
+    /* an equal pair (rod, ring, dumbbell, sphere) makes the product 0: that is
+       NEUTRAL, the free precession of a symmetric top, not the middle-axis flip */
+    var degen = Math.abs(Ik - Io[0]) <= 1e-6 * Ik || Math.abs(Ik - Io[1]) <= 1e-6 * Ik;
+    html += degen
+      ? '<div class="hint-good">' + T('Rotation in the plane of two equal moments (a symmetric body): neutrally stable, no Dzhanibekov flip. ω only drifts slowly around the symmetry axis (free precession); energy and L stay fixed.') + '</div>'
+      : stable
       ? '<div class="hint-good">' + T('Rotation near a stable axis (largest or smallest moment): the wobble stays bounded.') + '</div>'
       : '<div class="hint-bad">' + T('Rotation near the MIDDLE axis, unstable (tennis-racket theorem): watch the Dzhanibekov flips. Energy and L are still conserved; only the orientation tumbles.') + '</div>';
     if (state.rgShape === 'moments' && (rg.I[0] + rg.I[1] < rg.I[2] || rg.I[1] + rg.I[2] < rg.I[0] || rg.I[2] + rg.I[0] < rg.I[1]))

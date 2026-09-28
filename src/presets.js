@@ -35,7 +35,7 @@
 
   var scalar = [
     { name: 'Gaussian bump', f: 'exp(-(x^2+y^2+z^2))',
-      desc: 'Localized peak. ∇f points toward the center; ∇²f reveals a positive core and negative shell.' },
+      desc: 'Localized peak. ∇f points toward the center; ∇²f reveals a negative core and positive shell.' },
     { name: 'Paraboloid', f: 'x^2+y^2+z^2',
       desc: 'Bowl potential. ∇f = (2x,2y,2z); ∇²f = 6 (constant).' },
     { name: 'Harmonic saddle', f: 'x^2 - y^2',
@@ -69,7 +69,7 @@
     { name: 'Reflection (z)', m: [1, 0, 0, 0, 1, 0, 0, 0, -1], desc: 'Mirror through the xy-plane. det = −1 (improper). Eigenvalues 1, 1, −1.' },
     { name: 'Projection → xy', m: [1, 0, 0, 0, 1, 0, 0, 0, 0], desc: 'Flattens onto the xy-plane. Rank 2, det = 0. Eigenvalues 1, 1, 0.' },
     { name: 'Rotation generator Kz', m: [0, -1, 0, 1, 0, 0, 0, 0, 0], desc: 'Skew-symmetric. exp(θ·Kz) is rotation by θ about z. Try the exp(tA) flow!' },
-    { name: 'Symmetric', m: [2, 1, 0, 1, 2, 0, 0, 0, 3], desc: 'Symmetric ⇒ real eigenvalues and orthogonal eigenvectors.' },
+    { name: 'Symmetric', m: [2, 1, 0, 1, 2, 0, 0, 0, 4], desc: 'Symmetric ⇒ real eigenvalues and orthogonal eigenvectors.' },
     { name: 'Spiral (complex λ)', m: [0.15, -1, 0, 1, 0.15, 0, 0, 0, -0.35], desc: 'Complex eigenvalues ⇒ the exp(tA) flow spirals outward while decaying along z.' },
     { name: 'Defective (Jordan)', m: [2, 1, 0, 0, 2, 0, 0, 0, 3], desc: 'Repeated eigenvalue 2 with only one eigenvector: not diagonalizable.' },
     { name: 'Nilpotent', m: [0, 1, 0, 0, 0, 1, 0, 0, 0], desc: 'N³ = 0. exp(N) = I + N + N²/2 terminates exactly.' },

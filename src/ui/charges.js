@@ -117,7 +117,7 @@
       var near = false, i;
       for (i = 0; i < state.chList.length; i++) {
         var c = state.chList[i], dd = Math.sqrt((c.x - state.chGx) * (c.x - state.chGx) + (c.y - state.chGy) * (c.y - state.chGy) + (c.z - state.chGz) * (c.z - state.chGz));
-        if (Math.abs(dd - state.chGaussR) < 0.25) near = true;
+        if (Math.abs(dd - state.chGaussR) < Math.max(0.25, 0.05 * state.chGaussR)) near = true;   /* quadrature is capped: the margin grows with R */
       }
       if (near) html += '<div class="muted small">' + T('a charge sits almost ON the sphere: the numerical flux loses accuracy there.') + '</div>';
       else if (Math.abs(flux - expect) < 0.03 * (1 + Math.abs(expect)))

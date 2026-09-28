@@ -97,7 +97,12 @@
     return { theta: theta, ds: ds };
   }
 
-  /* RK4 trajectory in the scattering plane; returns points + true timestamps */
+  /* RK4 trajectory in the scattering plane; returns points + true timestamps.
+     A STEP in V (hard sphere 50·(r<1), a square well) has no usable force: its
+     finite-difference spike is far thinner than a step and would be skipped.
+     So the force ignores jumps (two stencils disagree), and a step whose energy
+     no longer balances crossed one: it is redone as an impulse along r̂ that
+     refracts (½v_r² > ΔV, e.g. into a well) or reflects specularly (a wall). */
   function trajectory(Vfn, E, b, opts) {
     opts = opts || {};
     var R0 = opts.R0 || 30, hb = opts.h || 0.05, maxSteps = opts.maxSteps || 8000;
@@ -106,6 +111,8 @@
       var r = Math.sqrt(x * x + y * y);
       if (r < 1e-6) return [0, 0];
       var Vp = (Vfn(r + eps) - Vfn(r - eps)) / (2 * eps);
+      var Vp2 = (Vfn(r + 2 * eps) - Vfn(r - 2 * eps)) / (4 * eps);
+      if (Math.abs(Vp - Vp2) > 0.1 * (Math.abs(Vp) + Math.abs(Vp2)) + 1e-6) return [0, 0];   /* a jump: impulse below */
       return [-Vp * x / r, -Vp * y / r];
     }
     var x = -R0, y = b, vx = vinf, vy = 0, t = 0;
@@ -116,6 +123,7 @@
       if (r > R0 * 1.02 && x * vx + y * vy > 0) break;
       var sp = Math.sqrt(vx * vx + vy * vy);
       var h = hb * Math.max(0.06, Math.min(1, r / 2)) / Math.max(1, sp);
+      var xo = x, yo = y, vxo = vx, vyo = vy, Vo = Vfn(r), Ko = 0.5 * sp * sp;
       var a1 = acc(x, y);
       var x2 = x + h / 2 * vx, y2 = y + h / 2 * vy, vx2 = vx + h / 2 * a1[0], vy2 = vy + h / 2 * a1[1];
       var a2 = acc(x2, y2);
@@ -127,6 +135,26 @@
       y += h / 6 * (vy + 2 * vy2 + 2 * vy3 + vy4);
       vx += h / 6 * (a1[0] + 2 * a2[0] + 2 * a3[0] + a4[0]);
       vy += h / 6 * (a1[1] + 2 * a2[1] + 2 * a3[1] + a4[1]);
+      var dV = Vfn(Math.sqrt(x * x + y * y)) - Vo;
+      if (Math.abs(0.5 * (vx * vx + vy * vy) + dV - Ko) > 0.05 * (E + Ko)) {
+        /* crossed a step of height dV: locate it on the straight chord (bisection),
+           the normal there is r̂ (steps are spherical) */
+        var sLo = 0, sHi = 1, k;
+        for (k = 0; k < 40; k++) {
+          var sm = (sLo + sHi) / 2, xm = xo + sm * h * vxo, ym = yo + sm * h * vyo;
+          if (Math.abs(Vfn(Math.sqrt(xm * xm + ym * ym)) - Vo) < 0.5 * Math.abs(dV)) sLo = sm; else sHi = sm;
+        }
+        var xa = xo + sLo * h * vxo, ya = yo + sLo * h * vyo, ra = Math.sqrt(xa * xa + ya * ya) || r;
+        var nx = xa / ra, ny = ya / ra, vr = vxo * nx + vyo * ny;
+        if (0.5 * vr * vr > dV) {                  /* enough normal energy: refract */
+          var vr2 = (vr < 0 ? -1 : 1) * Math.sqrt(vr * vr - 2 * dV);
+          x = xo + sHi * h * vxo; y = yo + sHi * h * vyo;
+          vx = vxo + (vr2 - vr) * nx; vy = vyo + (vr2 - vr) * ny;
+        } else {                                   /* forbidden: specular reflection */
+          x = xa; y = ya;
+          vx = vxo - 2 * vr * nx; vy = vyo - 2 * vr * ny;
+        }
+      }
       t += h;
       pts.push([x, y]); ts.push(t);
     }

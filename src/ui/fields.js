@@ -486,7 +486,7 @@
     ctl.fieldCurveBox.appendChild(cpb);
     ctl.fcPlay = button('▶ Play trace', 'wide', function () { toggleCurve(); });
     ctl.fieldCurveBox.appendChild(ctl.fcPlay);
-    var tvs = sliderCtl(state.ct0, state.ct1, 0.01, state.ctval, function (v) { state.ctval = v; if (cur.fieldCurve) drawFieldCurve(); });
+    var tvs = sliderCtl(Math.min(state.ct0, state.ct1), Math.max(state.ct0, state.ct1), 0.01, state.ctval, function (v) { state.ctval = v; if (cur.fieldCurve) drawFieldCurve(); });
     ctl.fcTval = tvs.input; ctl.fcTvalVal = tvs.out;
     ctl.fieldCurveBox.appendChild(field('trace t', tvs.node));
     ctl.fieldCurveReadout = mk('div', { 'class': 'readout' });
@@ -539,8 +539,9 @@
     }
   }
   function updateCurveRange() {
-    ctl.fcTval.min = state.ct0; ctl.fcTval.max = state.ct1;
-    if (state.ctval < state.ct0 || state.ctval > state.ct1) { state.ctval = state.ct0; ctl.fcTval.value = state.ct0; ctl.fcTvalVal.value = fmt(state.ct0); }
+    var lo = Math.min(state.ct0, state.ct1), hi = Math.max(state.ct0, state.ct1);   /* t1 < t0 is allowed (reversed orientation) */
+    ctl.fcTval.min = lo; ctl.fcTval.max = hi;
+    if (state.ctval < lo || state.ctval > hi) { state.ctval = state.ct0; ctl.fcTval.value = state.ct0; ctl.fcTvalVal.value = fmt(state.ct0); }
   }
   function toggleCurve() {
     state.curvePlaying = !state.curvePlaying;
@@ -563,7 +564,7 @@
     fieldCurveReadout(fc);
   }
   function fieldCurveReadout(fc) {
-    var li = fc.li, closed = li.endpointGap < 0.04 * (2 * state.R);
+    var li = fc.li, closed = li.endpointGap < 5e-3 * li.arcLength;   /* relative to the curve, not the domain */
     /* conservative-looking: closed loop with ~0 circulation; either the field does no
        tangential work at all (unsigned ≈ 0), or positive/negative work cancels. */
     var conservative = closed && (li.unsigned < 1e-9 || Math.abs(li.value) < 0.02 * li.unsigned);
@@ -715,7 +716,7 @@
       if (state.fieldCurveOn && state.curvePlaying && cur.fieldCurve) {
         var span = state.ct1 - state.ct0;
         state.ctval += state.curveSpeed * span / 300;         /* ~5 s to traverse */
-        if (state.ctval > state.ct1) state.ctval = state.ct0;
+        if (span >= 0 ? state.ctval > state.ct1 : state.ctval < state.ct1) state.ctval = state.ct0;   /* trace in the curve's orientation */
         animSync(ctl.fcTval, ctl.fcTvalVal, state.ctval);
         drawFieldCurve();
       }

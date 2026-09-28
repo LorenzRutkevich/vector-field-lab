@@ -6,7 +6,7 @@
  *   - hands the AST to the autodiff module for exact derivatives [parseAST()]
  *
  *  Precedence:  + -   <   * / %   <   unary +/-   <   ^ (right assoc)
- *  Implicit multiplication ("2x", "3sin(x)", "(x+1)(x-1)") is supported;
+ *  Implicit multiplication ("2x", "3sin(x)", "(x+1)(x-1)", "x(x+1)", "2|x|") is supported;
  *  in a juxtaposed product an exponent binds to the last letter (xy^2 = x·y²).
  *  Pseudo-variables r, r2, rho, phi, theta expand into AST subtrees, and so do
  *  norms  ||a, b, …||  (Euclidean by default, selectable via setNorm; fixed
@@ -119,6 +119,9 @@
     while (i < n) {
       var c = s[i];
       if (c === ' ' || c === '\t' || c === '\n' || c === '\r') { i++; continue; }
+      /* typographic operators (as in the help text): − minus, · and × times */
+      if (c === '−') c = '-';
+      else if (c === '·' || c === '×') c = '*';
       if (isDigit(c) || (c === '.' && isDigit(s[i + 1]))) {
         var j = i;
         while (j < n && isDigit(s[j])) j++;
@@ -178,7 +181,11 @@
     function next() { return tokens[pos++]; }
     function err(msg, tk) { throw { message: msg, pos: tk ? tk.pos : srcLen }; }
     function expect(type) { var tk = peek(); if (tk.type !== type) err('Expected ' + type, tk); return next(); }
-    function startsPrimary(tk) { return tk.type === 'num' || tk.type === 'ident' || tk.type === 'lparen'; }
+    /* absDepth > 0 while inside |…|: there a bar closes the abs, outside it
+       opens one, so "2|x|" is an implicit product */
+    var absDepth = 0;
+    function startsPrimary(tk) { return tk.type === 'num' || tk.type === 'ident' || tk.type === 'lparen' || (tk.type === 'bar' && absDepth === 0); }
+    function parseNested() { var saved = absDepth; absDepth = 0; var e = parseExpr(); absDepth = saved; return e; }
 
     function parseExpr() { return parseCmp(); }
     /* comparisons return 1 (true) / 0 (false); chained "a < b < c" means (a<b) AND (b<c) */
@@ -222,25 +229,28 @@
     function parsePrimary() {
       var tk = peek();
       if (tk.type === 'num') { next(); return num(tk.value); }
-      if (tk.type === 'lparen') { next(); var e = parseExpr(); expect('rparen'); return e; }
+      if (tk.type === 'lparen') { next(); var e = parseNested(); expect('rparen'); return e; }
       if (tk.type === 'bar') {                    /* |expr| absolute value */
-        next(); var eb = parseExpr();
+        next(); absDepth++; var eb = parseExpr(); absDepth--;
         if (peek().type !== 'bar') err('Expected closing "|"', peek());
         next(); return calln('abs', [eb]);
       }
       if (tk.type === 'dbar') {                   /* ||a, b, …||: the current norm */
-        next(); var comps = [parseExpr()];
-        while (peek().type === 'comma') { next(); comps.push(parseExpr()); }
+        next(); var comps = [parseNested()];
+        while (peek().type === 'comma') { next(); comps.push(parseNested()); }
         if (peek().type !== 'dbar') err('Expected closing "||"', peek());
         next(); return normAST(comps, CUR_NORM.kind, num(CUR_NORM.p));
       }
       if (tk.type === 'ident') {
         var name = tk.value; next();
-        if (peek().type === 'lparen') {
+        /* a variable / constant before "(" is an implicit product: x(x+1) */
+        var isValue = VARSET[name] || name === 'u' || name === 'v' || PSEUDOSET[name] ||
+          Object.prototype.hasOwnProperty.call(CONSTS, name) || /^[xyzt]+$/.test(name);
+        if (peek().type === 'lparen' && !isValue) {
           if (!Object.prototype.hasOwnProperty.call(ARITY, name)) err("Unknown function '" + name + "'", tk);
           next();
           var args = [];
-          if (peek().type !== 'rparen') { args.push(parseExpr()); while (peek().type === 'comma') { next(); args.push(parseExpr()); } }
+          if (peek().type !== 'rparen') { args.push(parseNested()); while (peek().type === 'comma') { next(); args.push(parseNested()); } }
           expect('rparen');
           var ar = ARITY[name];
           if (ar >= 0 && args.length !== ar) err("'" + name + "' expects " + ar + ' argument(s), got ' + args.length, tk);

@@ -50,9 +50,11 @@
          - A[0][1] * (A[1][0] * A[2][2] - A[1][2] * A[2][0])
          + A[0][2] * (A[1][0] * A[2][1] - A[1][1] * A[2][0]);
   }
-  function inverse(A) {
+  /* tol: |det| below which A counts as singular (default 1e-14); a caller that
+     has already decided invertibility (e.g. by rank) passes 0 */
+  function inverse(A, tol) {
     var d = det(A);
-    if (Math.abs(d) < 1e-14) return null;
+    if (Math.abs(d) < (tol == null ? 1e-14 : tol) || d === 0) return null;
     var c = [
       [(A[1][1] * A[2][2] - A[1][2] * A[2][1]), -(A[0][1] * A[2][2] - A[0][2] * A[2][1]), (A[0][1] * A[1][2] - A[0][2] * A[1][1])],
       [-(A[1][0] * A[2][2] - A[1][2] * A[2][0]), (A[0][0] * A[2][2] - A[0][2] * A[2][0]), -(A[0][0] * A[1][2] - A[0][2] * A[1][0])],
@@ -100,17 +102,21 @@
     var shift = -b / 3;
     var p = c - b * b / 3;
     var q = 2 * b * b * b / 27 - b * c / 3 + d;
-    var eps = 1e-11;
-    if (Math.abs(p) < eps && Math.abs(q) < eps) {
+    /* tolerances are RELATIVE to the coefficients' scale: disc shrinks like the
+       6th power of the eigenvalue spread, so an absolute eps would merge close
+       (or slightly complex) roots, e.g. a 1° rotation or diag(1, 1.02, 1.04) */
+    var eps = 1e-10, sc = Math.max(Math.abs(b), Math.sqrt(Math.abs(c)), Math.cbrt(Math.abs(d)));
+    if (Math.abs(p) <= eps * sc * sc && Math.abs(q) <= eps * sc * sc * sc) {
       return [{ re: shift, im: 0 }, { re: shift, im: 0 }, { re: shift, im: 0 }];
     }
     var disc = q * q / 4 + p * p * p / 27;
-    if (disc > eps) {                              /* one real, two complex */
+    var deps = 1e-12 * (q * q / 4 + Math.abs(p * p * p) / 27);
+    if (disc > deps) {                             /* one real, two complex */
       var sq = Math.sqrt(disc);
       var u = Math.cbrt(-q / 2 + sq), v = Math.cbrt(-q / 2 - sq);
       var reC = shift - (u + v) / 2, imC = Math.sqrt(3) / 2 * (u - v);
       return [{ re: shift + u + v, im: 0 }, { re: reC, im: imC }, { re: reC, im: -imC }];
-    } else if (disc < -eps) {                      /* three distinct real */
+    } else if (disc < -deps) {                     /* three distinct real */
       var m = 2 * Math.sqrt(-p / 3);
       var arg = (3 * q) / (p * m);
       arg = arg < -1 ? -1 : (arg > 1 ? 1 : arg);

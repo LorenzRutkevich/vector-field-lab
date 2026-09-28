@@ -76,7 +76,7 @@
     setFormula('Minkowski diagram &nbsp;·&nbsp; β = <b>' + fmt(m.beta) + '</b> &nbsp; γ = <b>' + fmt(m.gamma) + '</b> &nbsp; φ = <b>' + fmt(m.phi) + '</b>');
     setStats('1+1 spacetime &nbsp;·&nbsp; ' + state.minkWorldlines.length + ' worldline(s) · ' + state.minkEvents.length + ' event(s)');
     minkReadout(m);
-    renderMinkEventList();
+    syncMinkEventList();
   }
 
   function minkReadout(m) {
@@ -130,20 +130,38 @@
     renderMinkowskiView();
   }
   function removeMinkEvent(i) { state.minkEvents.splice(i, 1); renderMinkowskiView(); }
+  /* row label spans of the event list: while the boost animates the rows are
+     patched in place (a per-frame rebuild swallowed clicks on the × buttons) */
+  var minkEvLbls = [], minkEvBox = null;
+  function minkEventRow(e) {
+    var pr = VF.Mink.toPrimed(e.x, e.ct, clampBeta(state.minkBeta)), s2 = VF.Mink.interval(e.x, e.ct);
+    var kind = s2 > 1e-9 ? 'timelike (s² > 0)' : (s2 < -1e-9 ? 'spacelike (s² < 0)' : 'lightlike (s² = 0)');
+    return { title: kind + ',  s² = ' + fmt(s2),
+      text: (e.label ? e.label + ':  ' : '') + '(' + fmt(e.x) + ', ' + fmt(e.ct) + ') → (' + fmt(pr.x) + ', ' + fmt(pr.ct) + ')' };
+  }
   function renderMinkEventList() {
     if (!ctl.minkEvList) return;
     ctl.minkEvList.innerHTML = '';
+    minkEvLbls = []; minkEvBox = ctl.minkEvList;
     for (var i = 0; i < state.minkEvents.length; i++) {
       (function (e, idx) {
-        var color = MINK_EVENT_COLORS[idx % MINK_EVENT_COLORS.length];
-        var pr = VF.Mink.toPrimed(e.x, e.ct, clampBeta(state.minkBeta)), s2 = VF.Mink.interval(e.x, e.ct);
-        var kind = s2 > 1e-9 ? 'timelike (s² > 0)' : (s2 < -1e-9 ? 'spacelike (s² < 0)' : 'lightlike (s² = 0)');
+        var color = MINK_EVENT_COLORS[idx % MINK_EVENT_COLORS.length], row = minkEventRow(e);
         var sw = mk('span', { 'class': 'pt-swatch', style: 'background:#' + ('000000' + color.toString(16)).slice(-6) });
-        var lbl = mk('span', { 'class': 'pt-coord', title: kind + ',  s² = ' + fmt(s2),
-          text: (e.label ? e.label + ':  ' : '') + '(' + fmt(e.x) + ', ' + fmt(e.ct) + ') → (' + fmt(pr.x) + ', ' + fmt(pr.ct) + ')' });
+        var lbl = mk('span', { 'class': 'pt-coord', title: row.title, text: row.text });
         var del = mk('button', { 'class': 'pt-del', title: 'delete', text: '×', onclick: function () { removeMinkEvent(idx); } });
+        minkEvLbls.push(lbl);
         ctl.minkEvList.appendChild(mk('div', { 'class': 'pt-row' }, [sw, lbl, del]));
       })(state.minkEvents[i], i);
+    }
+  }
+  /* rebuild only when the rows no longer match the events (add / remove / new panel);
+     otherwise just refresh each row's boost-dependent text */
+  function syncMinkEventList() {
+    if (minkEvBox !== ctl.minkEvList || minkEvLbls.length !== state.minkEvents.length) { renderMinkEventList(); return; }
+    for (var i = 0; i < minkEvLbls.length; i++) {
+      var row = minkEventRow(state.minkEvents[i]), lbl = minkEvLbls[i];
+      if (lbl.textContent !== row.text) lbl.textContent = row.text;
+      if (lbl.title !== row.title) lbl.title = row.title;
     }
   }
   function refreshMinkInputs() { renderMinkWlList(); renderMinkEventList(); }

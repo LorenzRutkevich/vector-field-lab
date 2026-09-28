@@ -72,12 +72,19 @@
   /* fixed points: a(x,0,t)=0 (with v=0), classified from the local Jacobian */
   function fixedPoints(acc, xmin, xmax, t) {
     var Ns = 800, dx = (xmax - xmin) / Ns, prev = acc(xmin, 0, t), fps = [], i, k;
-    for (i = 1; i <= Ns; i++) {
-      var x = xmin + i * dx, cur = acc(x, 0, t);
-      if (prev === 0 || (prev < 0) !== (cur < 0)) {
+    for (i = 0; i <= Ns; i++) {
+      var x = xmin + i * dx, cur = i ? acc(x, 0, t) : prev, xf = NaN;
+      /* a grid point exactly ON a root is recorded once, here; the bracket that
+         starts at it (prev === 0) is skipped, else it yields a spurious x + dx */
+      if (!i) { if (cur === 0) xf = x; }                 /* a root right on the left edge */
+      else if (cur === 0 && prev !== 0) xf = x;
+      else if (cur !== 0 && prev !== 0 && (prev < 0) !== (cur < 0)) {
         var a = x - dx, b = x, fa = prev;
         for (k = 0; k < 50; k++) { var mid = 0.5 * (a + b), fm = acc(mid, 0, t); if ((fa < 0) !== (fm < 0)) b = mid; else { a = mid; fa = fm; } }
-        var xf = 0.5 * (a + b), h = 1e-4;
+        xf = 0.5 * (a + b);
+      }
+      if (xf === xf) {
+        var h = 1e-4;
         var axx = (acc(xf + h, 0, t) - acc(xf - h, 0, t)) / (2 * h);
         var avv = (acc(xf, h, t) - acc(xf, -h, t)) / (2 * h);
         fps.push({ x: xf, type: classify(axx, avv) });

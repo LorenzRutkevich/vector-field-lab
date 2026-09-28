@@ -77,7 +77,7 @@
   }
   function uncertaintyX(fn, xmin, xmax) {
     var N = 800, dx = (xmax - xmin) / N, s0 = 0, s1 = 0, s2 = 0, i;
-    for (i = 0; i <= N; i++) { var x = xmin + i * dx, p = fn(x); p = p * p; s0 += p; s1 += x * p; s2 += x * x * p; }
+    for (i = 0; i <= N; i++) { var x = xmin + i * dx, p = VF.Fourier.sample(fn, x, 1e-7 * dx); p = p * p; s0 += p; s1 += x * p; s2 += x * x * p; }
     var mean = s1 / s0, varr = s2 / s0 - mean * mean; return Math.sqrt(Math.max(0, varr));
   }
   function uncertaintyK(tf) {
@@ -163,7 +163,11 @@
     if (ctl.fourDesc) ctl.fourDesc.innerHTML = '<b>' + T(p.name) + '</b>: ' + T(p.desc);
     fourierCompute();
   }
-  function toggleFourPlay() { state.fourPlaying = !state.fourPlaying; if (state.fourPlaying) state.fourAnimN = 1; ctl.fourPlay.textContent = state.fourPlaying ? T('❚❚ Pause') : T('▶ Animate convergence'); ctl.fourPlay.classList.toggle('active', state.fourPlaying); }
+  function toggleFourPlay() {
+    state.fourPlaying = !state.fourPlaying;
+    if (state.fourPlaying) state.fourAnimN = 1;
+    else state.fourN = Math.round(state.fourAnimN);   /* keep the N the slider now shows */
+    ctl.fourPlay.textContent = state.fourPlaying ? T('❚❚ Pause') : T('▶ Animate convergence'); ctl.fourPlay.classList.toggle('active', state.fourPlaying); }
 
 
   K.lab({

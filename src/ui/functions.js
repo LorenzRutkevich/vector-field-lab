@@ -54,7 +54,19 @@
   function funcExpr() { return state.funcType === '1d' ? state.f1d : (state.funcType === '2d' ? state.f2d : state.f3d); }
   function setFuncExpr(v) { if (state.funcType === '1d') state.f1d = v; else if (state.funcType === '2d') state.f2d = v; else state.f3d = v; }
   function funcVars() { return state.funcType === '1d' ? ['x'] : (state.funcType === '2d' ? ['x', 'y'] : ['x', 'y', 'z']); }
-  function funcPoint() { return { x: state.fa, y: state.fb, z: state.fc, t: state.t }; }
+  /* coordinates the type doesn't use sit on the plotted slice (y = 0 / z = 0),
+     not on the hidden sliders' leftover values */
+  function funcPoint() {
+    var n = funcVars().length;
+    return { x: state.fa, y: n >= 2 ? state.fb : 0, z: n >= 3 ? state.fc : 0, t: state.t };
+  }
+  function allFinite(a) {                          /* vector or matrix */
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] && a[i].length != null) { if (!allFinite(a[i])) return false; }
+      else if (!isFinite(a[i])) return false;
+    }
+    return true;
+  }
   /* points on one constraint row's boundary must satisfy every OTHER row's mask */
   function consOtherMask(rowsC, rowIdx, tc) {
     var fns = [], q;
@@ -81,7 +93,11 @@
     var value = comp.fn(Pt.x, Pt.y, Pt.z, Pt.t);
     var adOK = true, grad, hess;
     try { grad = AD.gradientAD(comp.ast, Pt, vars); hess = AD.hessianAD(comp.ast, Pt, vars); }
-    catch (e) { adOK = false; grad = AD.gradientFD(comp.fn, Pt, vars); hess = AD.hessianFD(comp.fn, Pt, vars); }
+    catch (e) { adOK = false; }
+    /* AD can also return NaN/∞ instead of throwing (√ at 0, a kink of ‖·‖):
+       then f is not smooth at P, so fall back to finite differences too */
+    if (adOK && isFinite(value) && !(allFinite(grad) && allFinite(hess))) adOK = false;
+    if (!adOK) { grad = AD.gradientFD(comp.fn, Pt, vars); hess = AD.hessianFD(comp.fn, Pt, vars); }
     /* extra functions to plot alongside (1-D curves & 2-D surfaces) */
     var extras = [];
     for (var ei = 0; ei < state.extras.length; ei++) {
@@ -124,10 +140,13 @@
     var fns = [c[0].fn, c[1].fn, c[2].fn], asts = [c[0].ast, c[1].ast, c[2].ast];
     var Pt = { x: state.fa, y: state.fb, z: state.fc, t: state.t }, vars = ['x', 'y', 'z'];
     var adOK = true, J;
-    try { J = AD.jacobianAD(asts, Pt, vars); } catch (e) { adOK = false; J = AD.jacobianFD(fns, Pt, vars); }
+    try { J = AD.jacobianAD(asts, Pt, vars); } catch (e) { adOK = false; }
+    var Fval = [fns[0](Pt.x, Pt.y, Pt.z, Pt.t), fns[1](Pt.x, Pt.y, Pt.z, Pt.t), fns[2](Pt.x, Pt.y, Pt.z, Pt.t)];
+    if (adOK && allFinite(Fval) && !allFinite(J)) adOK = false;   /* NaN from AD: not smooth at P */
+    if (!adOK) J = AD.jacobianFD(fns, Pt, vars);
     cur.func = {
       type: 'vec', vf: FM.vectorField(fns[0], fns[1], fns[2], 'F'), P: Pt, jac: J, adOK: adOK,
-      Fval: [fns[0](Pt.x, Pt.y, Pt.z, Pt.t), fns[1](Pt.x, Pt.y, Pt.z, Pt.t), fns[2](Pt.x, Pt.y, Pt.z, Pt.t)]
+      Fval: Fval
     };
     renderFunc(); updateFuncReadout();
   }
@@ -166,7 +185,7 @@
       fieldOpts = { map: map, min: samples.min, max: samples.max, scale: state.arrowScale, normalize: state.normalize, spacing: (2 * R) / (N - 1) };
       updateColorbar(state.colormap, samples.min, samples.max, '|F|', false);
     } else hideColorbar();
-    viz.renderFuncVector({ samples: samples, fieldOpts: fieldOpts, jac: state.fShowJac ? f.jac : null, point: [state.fa, state.fb, state.fc], cubeSize: Math.max(0.8, R * 0.28) }, {});
+    viz.renderFuncVector({ samples: samples, fieldOpts: fieldOpts, jac: state.fShowJac && allFinite(f.jac) ? f.jac : null, point: [state.fa, state.fb, state.fc], cubeSize: Math.max(0.8, R * 0.28) }, {});
     setStats('F(x,y,z) &nbsp; det J = ' + fmt(VF.LinAlg.det(f.jac)) + ' &nbsp; ∇·F = tr J = ' + fmt(VF.LinAlg.trace(f.jac)) + (f.adOK ? '' : ' &nbsp;(FD)'));
     setFormula('F = (' + esc(state.vecF1) + ', ' + esc(state.vecF2) + ', ' + esc(state.vecF3) + ')');
   }
@@ -533,7 +552,7 @@
     var vars = f.vars, n = vars.length;
     var pt = '(' + fmt(state.fa) + (n >= 2 ? ', ' + fmt(state.fb) : '') + (n >= 3 ? ', ' + fmt(state.fc) : '') + ')';
     var html = '<div class="ro-line"><span>f' + pt + '</span><b>' + fmt(f.value) + '</b></div>';
-    if (f.regionFn && f.regionFn(state.fa, state.fb, state.fc, state.t) === 0)
+    if (f.regionFn && f.regionFn(f.P.x, f.P.y, f.P.z, state.t) === 0)
       html += '<div class="muted small">' + T('P violates the constraints: the graph is hidden there, but f and its derivatives are still defined.') + '</div>';
     html += '<div class="ro-sub">Gradient ∇f&nbsp; (' + (f.adOK ? 'exact' : 'finite-diff') + ')</div><div class="ro-vec">' + vrow(f.grad) + '</div>';
     html += '<div class="ro-sub">Jacobian J = ∇fᵀ&nbsp; (1×' + n + ')</div><div class="ro-vec">' + jrow(f.grad) + '</div>';
@@ -558,14 +577,15 @@
       var gradMag = function (Pt) {
         var g = null, ok = true, q;
         try { g = AD.gradientAD(f.ast, Pt, vars); } catch (e) { g = null; }
-        if (g) for (q = 0; q < g.length; q++) if (!isFinite(g[q])) g = null;
+        if (g) for (q = 0; q < g.length; q++) if (!isFinite(g[q])) { g = null; break; }
         if (!g) g = AD.gradientFD(f.fn, Pt, vars);
         var s = 0;
         for (q = 0; q < g.length; q++) s += g[q] * g[q];
         return Math.sqrt(s);
       };
-      ctCache.key = key;
+      ctCache.key = null;                          /* only a finished analysis may be cached */
       ctCache.rep = VF.Continuity.analyze(f.fn, gradMag, { vars: vars, R: state.R, t: state.t, region: f.regionFn });
+      ctCache.key = key;
     }
     var rep = ctCache.rep, n = f.vars.length, i;
     var html = '<div class="ro-sub">' + T('Continuity on the plotted domain') + '</div>';
@@ -594,7 +614,7 @@
     else if (!rep.uniform) html += '<div class="muted small">' + T('fails automatically: Lipschitz implies uniform continuity.') + '</div>';
     else if (rep.slopeUnb) html += '<div class="muted small">' + T('no Lipschitz constant works: the slope grows beyond every bound near the marked point') + ' (' + slopeSym + ' ≈ ' + fmt(rep.slopeUnb.v) + ' @ ' + T('distance') + ' ' + fmt(rep.slopeUnb.d) + ', ' + ptStr(rep.slopeUnb.at) + ')</div>';
     /* outlook beyond the box */
-    if (rep.growth && rep.growth.growing) html += '<div class="muted small">' + T('Outlook: beyond the plotted domain the slope keeps growing') + ' (' + slopeSym + ' ≈ ' + fmt(rep.growth.far) + ' @ 2R); ' + T('on all of ℝⁿ, f would be continuous but not uniformly continuous (the classic x² behaviour).') + '</div>';
+    if (rep.growth && rep.growth.growing) html += '<div class="muted small">' + T('Outlook: beyond the plotted domain the slope keeps growing') + ' (' + slopeSym + ' ≈ ' + fmt(rep.growth.far) + ' @ 2R); ' + T('this hints that on all of ℝⁿ, f may fail to be uniformly continuous (the classic x² behaviour); the check only looks as far as 2R, so it is no proof.') + '</div>';
     html += '<div class="muted small">' + T('The class depends on the domain. Shrink ±R or add constraints and it can change: 1/x is not uniformly continuous on (0, R], but Lipschitz on [1, R].') + '</div>';
     return html;
   }
@@ -709,7 +729,7 @@
   function taylor1DHtml(f, deg) {
     var c = VF.Autodiff.taylorCoeffs1D(f.ast, f.P, 'x', deg), terms = [], k;
     for (k = 0; k <= deg; k++) {
-      if (!isFinite(c[k]) || Math.abs(c[k]) < 1e-10) continue;
+      if (isFinite(c[k]) && Math.abs(c[k]) < 1e-10) continue;   /* NaN stays visible, never silently "0" */
       var basis = k === 0 ? '' : (k === 1 ? '·(x−a)' : '·(x−a)<sup>' + k + '</sup>');
       terms.push('<span class="tk">' + fmt(c[k]) + basis + '</span>');
     }
@@ -865,7 +885,8 @@
 
     panel.appendChild(sectionTitle('Display'));
     panel.appendChild(field('Colormap', select(VF.Colormaps.names, state.colormap, function (v) { state.colormap = v; renderFunc(); })));
-    var fr = regDomain(sliderCtl(2, 10, 1, state.R, function (v) { setDomainR(v); renderFunc(); }));
+    /* the readout depends on R too (continuity class, Lagrange candidates) */
+    var fr = regDomain(sliderCtl(2, 10, 1, state.R, function (v) { setDomainR(v); renderFunc(); updateFuncReadout(); }));
     panel.appendChild(field('Domain ±R', fr.node));
     var frs = sliderCtl(16, 120, 2, state.funcRes, function (v) { state.funcRes = Math.round(v); renderFunc(); updateFuncReadout(); });
     ctl.resNode = field('Resolution', frs.node); panel.appendChild(ctl.resNode);

@@ -21,12 +21,14 @@
     this.damping = 0.18;
     this.rotateSpeed = 0.005;
     this.zoomSpeed = 0.0015;
+    this.enabled = true;            /* false in the flat 2-D labs: input must not steer the hidden 3-D camera */
 
     var dTheta = this.theta, dPhi = this.phi, dRadius = this.radius;
     var dTarget = this.target.clone();
     var mode = null, lastX = 0, lastY = 0, activeId = null;
 
     function onDown(e) {
+      if (!self.enabled) return;
       if (dom.setPointerCapture) { try { dom.setPointerCapture(e.pointerId); } catch (err) {} }
       activeId = e.pointerId;
       lastX = e.clientX; lastY = e.clientY;
@@ -36,6 +38,7 @@
     }
     function onMove(e) {
       if (!mode || e.pointerId !== activeId) return;
+      if (!self.enabled) { mode = null; activeId = null; return; }   /* tab switched mid-drag */
       var dx = e.clientX - lastX, dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
       if (mode === 'rotate') {
@@ -55,9 +58,10 @@
     }
     function onUp(e) { if (e.pointerId === activeId) { mode = null; activeId = null; } }
     function onWheel(e) {
+      e.preventDefault();
+      if (!self.enabled) return;
       dRadius *= Math.exp(e.deltaY * self.zoomSpeed);
       dRadius = Math.max(self.minR, Math.min(self.maxR, dRadius));
-      e.preventDefault();
     }
 
     dom.addEventListener('pointerdown', onDown);

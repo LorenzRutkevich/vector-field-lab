@@ -69,7 +69,7 @@
     if (L.isSymmetric(A)) flags.push('symmetric');
     if (L.isRotation(A)) flags.push('rotation');
     else if (L.isOrthogonal(A)) flags.push('orthogonal');
-    if (Math.abs(det) < 1e-9) flags.push('singular');
+    if (rk < 3) flags.push('singular');           /* one criterion (rank) for the flag AND the inverse below */
 
     var eigRows = '';
     for (var i = 0; i < eig.values.length; i++) {
@@ -85,7 +85,7 @@
       for (var r = 0; r < 3; r++) { s += '<tr>'; for (var c = 0; c < 3; c++) s += '<td>' + fmt(M[r][c]) + '</td>'; s += '</tr>'; }
       return s + '</table>';
     }
-    var inv = L.inverse(A);
+    var inv = rk === 3 ? L.inverse(A, 0) : null;
     dom.readout.innerHTML =
       '<div class="ro-line"><span>det</span><b>' + fmt(det) + '</b>' +
       '<span>trace</span><b>' + fmt(tr) + '</b>' +
@@ -157,7 +157,12 @@
     panel.appendChild(field('', checkbox('Vector field  A·x', state.matShowField, function (v) { state.matShowField = v; renderMatrixAll(); })));
 
     panel.appendChild(sectionTitle('Flow  exp(tA)·x'));
-    panel.appendChild(field('', checkbox('Animate the one-parameter flow', state.flowOn, function (v) { state.flowOn = v; renderMatrixAll(); })));
+    /* unchecking hides the flow, so it also pauses a running animation */
+    ctl.flowChk = checkbox('Animate the one-parameter flow', state.flowOn, function (v) {
+      state.flowOn = v;
+      if (!v && state.flowPlaying) toggleFlow(); else renderMatrixAll();
+    });
+    panel.appendChild(field('', ctl.flowChk));
     ctl.flowPlay = button('▶ Play flow', 'wide', function () { toggleFlow(); });
     panel.appendChild(ctl.flowPlay);
     var ft = sliderCtl(0, state.flowMax, 0.01, state.flowT, function (v) { state.flowT = v; if (state.flowOn) viz.renderMatrixFlow(cur.M, v, { map: VF.Colormaps.get('turbo') }); });
@@ -177,6 +182,7 @@
   function toggleFlow() {
     state.flowPlaying = !state.flowPlaying;
     if (state.flowPlaying) state.flowOn = true;
+    ctl.flowChk.firstChild.checked = state.flowOn;   /* the checkbox must show that Play switched the flow on */
     ctl.flowPlay.textContent = state.flowPlaying ? T('❚❚ Pause flow') : T('▶ Play flow');
     ctl.flowPlay.classList.toggle('active', state.flowPlaying);
     renderMatrixAll();
@@ -189,7 +195,7 @@
     render: renderMatrixAll,
     togglePlay: toggleFlow,
     frame: function () {
-      if (!state.flowPlaying) return;
+      if (!state.flowPlaying || !state.flowOn) return;
       state.flowT += state.flowSpeed / 60;
       if (state.flowT > state.flowMax) state.flowT = 0;
       animSync(ctl.flowSlider, ctl.flowVal, state.flowT);

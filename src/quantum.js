@@ -5,7 +5,8 @@
  * becomes a symmetric tridiagonal eigenproblem H ψ = E ψ with
  *     H_ii   =  1/dx² + V(x_i)          (from −½·(−2)/dx²)
  *     H_i,i±1 = −1/(2 dx²)              (from −½·(1)/dx²)
- * and hard walls ψ = 0 just beyond the box ends (Dirichlet).  We diagonalise it
+ * on N interior points x_i = xmin + (i+1)·dx, dx = (xmax−xmin)/(N+1), and hard
+ * walls ψ = 0 exactly at xmin and xmax (Dirichlet).  We diagonalise it
  * with the QL-with-implicit-shifts algorithm (EISPACK/Numerical-Recipes imtql2),
  * giving every eigen-energy E_n and eigenfunction ψ_n.  A Gaussian wave packet is
  * then expanded in that basis so its time evolution ψ(x,t)=Σ cₙ ψₙ e^{−iEₙt} is
@@ -65,12 +66,13 @@
     }
   }
 
-  /* Solve −½ψ'' + Vψ = Eψ on [xmin,xmax] with N interior points (hard walls). */
+  /* Solve −½ψ'' + Vψ = Eψ on [xmin,xmax] with N interior points; the walls
+     xmin, xmax themselves are the (excluded) ψ = 0 boundary nodes. */
   function solve(Vfn, xmin, xmax, N) {
-    var dx = (xmax - xmin) / (N - 1), inv = 1 / (dx * dx), i, j;
+    var dx = (xmax - xmin) / (N + 1), inv = 1 / (dx * dx), i, j;
     var x = new Array(N), d = new Array(N), e = new Array(N);
     for (i = 0; i < N; i++) {
-      x[i] = xmin + i * dx;
+      x[i] = xmin + (i + 1) * dx;
       d[i] = inv + Vfn(x[i]);
       e[i] = -0.5 * inv;
     }
@@ -86,14 +88,28 @@
       var col = idx[j], v = new Array(N), s2 = 0, mx = 0, mi = 0;
       for (i = 0; i < N; i++) { v[i] = z[i][col]; s2 += v[i] * v[i]; }
       var nrm = Math.sqrt(s2 * dx) || 1;
-      for (i = 0; i < N; i++) { v[i] /= nrm; if (Math.abs(v[i]) > mx) { mx = Math.abs(v[i]); mi = i; } }
-      if (v[mi] < 0) for (i = 0; i < N; i++) v[i] = -v[i];   /* sign: main lobe positive */
+      /* sign: main lobe positive; equal mirror lobes of an odd state (a round-off
+         tie) go to the RIGHT-hand lobe, so the convention does not flip with N */
+      for (i = 0; i < N; i++) { v[i] /= nrm; if (Math.abs(v[i]) >= mx * (1 - 1e-9)) { if (Math.abs(v[i]) > mx) mx = Math.abs(v[i]); mi = i; } }
+      if (v[mi] < 0) for (i = 0; i < N; i++) v[i] = -v[i];
       E[j] = d[col]; psi[j] = v;
     }
     return { x: x, dx: dx, N: N, E: E, psi: psi, xmin: xmin, xmax: xmax };
   }
 
-  function nodes(psi) { var c = 0, i; for (i = 1; i < psi.length; i++) if (psi[i] * psi[i - 1] < 0) c++; return c; }
+  /* sign changes of ψ, skipping round-off noise: deep in a forbidden region the
+     tails are ~1e−15·max|ψ| with random signs and must not count as nodes */
+  function nodes(psi) {
+    var c = 0, i, mx = 0, last = 0, sg;
+    for (i = 0; i < psi.length; i++) if (Math.abs(psi[i]) > mx) mx = Math.abs(psi[i]);
+    for (i = 0; i < psi.length; i++) {
+      if (Math.abs(psi[i]) <= 1e-8 * mx) continue;
+      sg = psi[i] > 0 ? 1 : -1;
+      if (last && sg !== last) c++;
+      last = sg;
+    }
+    return c;
+  }
 
   /* classically allowed region turning points for energy E: where V(x) = E */
   function turningPoints(Vfn, E, xmin, xmax) {
@@ -122,11 +138,16 @@
     return { cRe: cRe, cIm: cIm, x0: x0, sigma: sigma, k0: k0 };
   }
 
-  /* superposition of chosen eigenstates with equal weight (for "beats") */
+  /* superposition of chosen eigenstates with equal weight (for "beats");
+     indices are clamped to [0, N−1] and a repeated index just adds weight,
+     then the state is renormalised (n₁ = n₂ gives the single eigenstate) */
   function superpose(sol, indices) {
-    var N = sol.N, cRe = new Array(N), cIm = new Array(N), i, w = 1 / Math.sqrt(indices.length || 1);
+    var N = sol.N, cRe = new Array(N), cIm = new Array(N), i, s2 = 0;
     for (i = 0; i < N; i++) { cRe[i] = 0; cIm[i] = 0; }
-    for (i = 0; i < indices.length; i++) if (indices[i] < N) cRe[indices[i]] = w;
+    for (i = 0; i < indices.length; i++) cRe[Math.max(0, Math.min(N - 1, Math.round(indices[i])))] += 1;
+    for (i = 0; i < N; i++) s2 += cRe[i] * cRe[i];
+    s2 = Math.sqrt(s2) || 1;
+    for (i = 0; i < N; i++) cRe[i] /= s2;
     return { cRe: cRe, cIm: cIm, x0: 0, sigma: 0, k0: 0 };
   }
 

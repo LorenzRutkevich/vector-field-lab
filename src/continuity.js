@@ -18,7 +18,8 @@
  *
  * On a compact domain continuity ⇒ uniform continuity (Heine–Cantor); the
  * classic x²-on-ℝ failure is reported as an OUTLOOK: the slope still grows
- * at 2R, so beyond the box no single δ(ε) could survive.
+ * at 2R.  That is only a hint (tanh(x−3) at R = 2 grows too, yet is Lipschitz
+ * on ℝ), so the UI words it as one, never as a proof.
  * Pure math, ES5/JScript-safe, no DOM.
  * ========================================================================== */
 (function (VF) {
@@ -68,10 +69,14 @@
     function probeSegment(cA, cB, fA, fB) {
       function at(s) { var c = [], q; for (q = 0; q < n; q++) c.push(cA[q] + s * (cB[q] - cA[q])); return F(c); }
       var a = 0, b = 1, fa = fA, fb = fB, scale0 = Math.abs(fB - fA);
-      var bigV = 1e6 * (1 + Math.abs(fA) + Math.abs(fB)), q2;
+      var bigV = 1e6 * (1 + Math.abs(fA) + Math.abs(fB)), q2, fm20 = 0;
       for (q2 = 0; q2 < 40; q2++) {
         var m = (a + b) / 2, fm = at(m);
         if (!isFinite(fm) || Math.abs(fm) > bigV) return { kind: 'pole', s: m };
+        /* a grid node almost ON a pole makes bigV useless (fA ~ 1e15): judge by
+           growth instead; across a jump the midpoints stay bounded */
+        if (q2 <= 20 && Math.abs(fm) > fm20) fm20 = Math.abs(fm);
+        if (q2 === 39 && Math.abs(fm) > 1e3 * (1 + fm20)) return { kind: 'pole', s: m };
         if (Math.abs(fm - fa) >= Math.abs(fb - fm)) { b = m; fb = fm; } else { a = m; fa = fm; }
       }
       if (Math.abs(fa) > 1e3 * (1 + Math.abs(fA) + Math.abs(fB)) || Math.abs(fb) > 1e3 * (1 + Math.abs(fA) + Math.abs(fB)))
@@ -149,8 +154,9 @@
     var L = null, slopeUnb = null;
     if (argG) {
       var w = spacing, cur = argG.slice(), g0 = Math.max(maxG, 1e-30), gPrev = g0, gLast = g0, lastRatio = 1, lv, m2 = n === 1 ? 4 : (n === 2 ? 2 : 1);
+      var nb0 = 0, nbPrev = 0, nbLast = 0;       /* slope max over the ring AROUND cur, per level */
       for (lv = 0; lv < 5; lv++) {
-        var best = gLast, bestC = cur, o0, o1v, o2;
+        var best = gLast, bestC = cur, o0, o1v, o2, nb = 0;
         for (o2 = -m2; o2 <= m2; o2++) for (o1v = -m2; o1v <= m2; o1v++) for (o0 = -m2; o0 <= m2; o0++) {
           if (n < 3 && o2 !== 0) continue;
           if (n < 2 && o1v !== 0) continue;
@@ -161,16 +167,22 @@
           for (q3 = 0; q3 < n; q3++) if (cc[q3] < -R || cc[q3] > R) okc = false;
           if (!okc || !inReg(cc) || !isFinite(F(cc))) continue;
           var gg = G(cc);
+          if ((o0 !== 0 || o1v !== 0 || o2 !== 0) && gg > nb) nb = gg;
           if (gg > best) { best = gg; bestC = cc; }
         }
+        if (lv === 0) nb0 = nb;
+        nbPrev = nbLast; nbLast = nb;
         gPrev = gLast; gLast = best; cur = bestC; w /= 4;
         lastRatio = gLast / Math.max(gPrev, 1e-30);
       }
       /* unbounded if the max keeps growing at the last level, has exploded in
          total (a near-singular sample can plateau after one giant early jump:
          floating-point crumbs land at 1e−17, not exactly on the singularity),
-         or is astronomically large outright */
-      if ((gLast > 4 * g0 && lastRatio > 1.15) || gLast > 100 * g0 || gLast > 1e9) slopeUnb = { v: gLast >= 1e300 ? Infinity : gLast, d: w * 4, at: cur };
+         or is astronomically large outright.  The ring test catches a
+         singular point sitting exactly on a grid node (cbrt(x) at 0): there the
+         centre value is a finite-difference plateau, but the slopes around it
+         keep growing as the ring shrinks */
+      if ((nbLast > 4 * nb0 && nbLast > 1.15 * nbPrev) || (gLast > 4 * g0 && lastRatio > 1.15) || gLast > 100 * g0 || gLast > 1e9) slopeUnb = { v: gLast >= 1e300 ? Infinity : gLast, d: w * 4, at: cur };
       else L = gLast;
       if (L != null) argG = cur;
     }
