@@ -91,7 +91,7 @@
       hi = Math.max(hi, Math.PI * 1.02);
       var thMk = [];
       if (state.scAnno && sc.anno && !sc.anno.defl.capture && isFinite(sc.anno.defl.theta))
-        thMk.push({ x: sc.anno.b, y: sc.anno.defl.theta, color: 0xffd166, r: 0.015, label: 'b = ' + fmt(sc.anno.b) });
+        thMk.push({ x: sc.anno.b, y: sc.anno.defl.theta, color: isLight() ? 0xb7791f : 0xffd166, r: 0.015, label: 'b = ' + fmt(sc.anno.b) });
       viz.render2D({
         xr: [0, state.scBmax], yr: [lo - 0.2, hi + 0.2], xlabel: 'b', ylabel: 'Θ',
         curves: [{ pts: pts, color: 0x4cc9f0, op: 0.95 }],
@@ -127,7 +127,7 @@
       if (state.scAnno && sc.anno && sc.anno.sig && sc.anno.sig.ok) {
         var lgA = Math.log(sc.anno.sig.ds) / Math.LN10;
         if (lgA > -3 && lgA < 4) {
-          mk3.push({ x: sc.anno.sig.theta, y: lgA, color: 0x4cc9f0, r: 0.016, label: T('ray b = ') + fmt(sc.anno.b) });
+          mk3.push({ x: sc.anno.sig.theta, y: lgA, color: isLight() ? 0x0a7ea4 : 0x4cc9f0, r: 0.016, label: T('ray b = ') + fmt(sc.anno.b) });
           if (lgA < lo2) lo2 = lgA; if (lgA > hi2) hi2 = lgA;
         }
       }
@@ -157,6 +157,8 @@
       /* annotated ray: Stoßparameter b, Streuwinkel θ, closest approach r_min */
       if (state.scAnno && sc.anno && sc.anno.tr.pts.length > 2) {
         var an = sc.anno, hiCol = isLight() ? 0x1b2330 : 0xffffff;
+        /* annotation colours: the dark-theme pastels wash out on white */
+        var aC = isLight() ? 0x0a7ea4 : 0x4cc9f0, aG = isLight() ? 0x168a4f : 0x63e6a0, aY = isLight() ? 0xb7791f : 0xffd166;
         var ap = [];
         for (j = 0; j < an.tr.pts.length; j++) {
           var q2 = an.tr.pts[j];
@@ -182,15 +184,15 @@
         }
         /* b bracket near the left edge: beam axis → incoming asymptote, plus the db tube width */
         var xb = -0.8 * Rv, tick = 0.025 * Rv;
-        curves2.push({ pts: [[xb, 0], [xb, an.b]], color: 0x4cc9f0, op: 0.95 });
-        curves2.push({ pts: [[xb - tick, 0], [xb + tick, 0]], color: 0x4cc9f0, op: 0.95 });
-        curves2.push({ pts: [[xb - tick, an.b], [xb + tick, an.b]], color: 0x4cc9f0, op: 0.95 });
-        markers2.push({ x: xb, y: an.b / 2, color: 0x4cc9f0, r: 0.004, label: 'b = ' + fmt(an.b) });
+        curves2.push({ pts: [[xb, 0], [xb, an.b]], color: aC, op: 0.95 });
+        curves2.push({ pts: [[xb - tick, 0], [xb + tick, 0]], color: aC, op: 0.95 });
+        curves2.push({ pts: [[xb - tick, an.b], [xb + tick, an.b]], color: aC, op: 0.95 });
+        markers2.push({ x: xb, y: an.b / 2, color: aC, r: 0.004, label: 'b = ' + fmt(an.b) });
         var xdb = -0.9 * Rv;
-        curves2.push({ pts: [[xdb, an.b - an.dbV], [xdb, an.b + an.dbV]], color: 0x4cc9f0, op: 0.55 });
-        curves2.push({ pts: [[xdb - tick * 0.7, an.b - an.dbV], [xdb + tick * 0.7, an.b - an.dbV]], color: 0x4cc9f0, op: 0.55 });
-        curves2.push({ pts: [[xdb - tick * 0.7, an.b + an.dbV], [xdb + tick * 0.7, an.b + an.dbV]], color: 0x4cc9f0, op: 0.55 });
-        markers2.push({ x: xdb, y: an.b + an.dbV, color: 0x4cc9f0, r: 0.003, label: 'db' });
+        curves2.push({ pts: [[xdb, an.b - an.dbV], [xdb, an.b + an.dbV]], color: aC, op: 0.55 });
+        curves2.push({ pts: [[xdb - tick * 0.7, an.b - an.dbV], [xdb + tick * 0.7, an.b - an.dbV]], color: aC, op: 0.55 });
+        curves2.push({ pts: [[xdb - tick * 0.7, an.b + an.dbV], [xdb + tick * 0.7, an.b + an.dbV]], color: aC, op: 0.55 });
+        markers2.push({ x: xdb, y: an.b + an.dbV, color: aC, r: 0.003, label: 'db' });
         /* the dθ wedge those tube rays open into (arc spanning the two outgoing rays) */
         if (tubeEnds.length === 2 && !an.tr.captured && Math.abs(tubeEnds[1] - tubeEnds[0]) > 0.005) {
           var raW = 0.62 * Rv, aw = [], naw = 20;
@@ -198,9 +200,9 @@
             var aaw = tubeEnds[0] + (tubeEnds[1] - tubeEnds[0]) * j / naw;
             aw.push([raW * Math.cos(aaw), raW * Math.sin(aaw)]);
           }
-          curves2.push({ pts: aw, color: 0x4cc9f0, op: 0.75 });
+          curves2.push({ pts: aw, color: aC, op: 0.75 });
           var amid = (tubeEnds[0] + tubeEnds[1]) / 2;
-          markers2.push({ x: 1.1 * raW * Math.cos(amid), y: 1.1 * raW * Math.sin(amid), color: 0x4cc9f0, r: 0.003, label: 'dθ' });
+          markers2.push({ x: 1.1 * raW * Math.cos(amid), y: 1.1 * raW * Math.sin(amid), color: aC, r: 0.003, label: 'dθ' });
         }
         /* r_min: origin → closest-approach point of the trajectory */
         var rmI = 0, rmV = Infinity;
@@ -209,8 +211,8 @@
           if (rr < rmV) { rmV = rr; rmI = j; }
         }
         var Pm = an.tr.pts[rmI];
-        curves2.push({ pts: [[0, 0], Pm], color: 0x63e6a0, op: 0.95 });
-        markers2.push({ x: Pm[0], y: Pm[1], color: 0x63e6a0, r: 0.011, label: 'r_min = ' + fmt(an.defl.capture ? Math.sqrt(rmV) : an.defl.rmin) });
+        curves2.push({ pts: [[0, 0], Pm], color: aG, op: 0.95 });
+        markers2.push({ x: Pm[0], y: Pm[1], color: aG, r: 0.011, label: 'r_min = ' + fmt(an.defl.capture ? Math.sqrt(rmV) : an.defl.rmin) });
         /* θ arc where the outgoing asymptote crosses the undeflected line */
         if (!an.tr.captured) {
           var Pe = an.tr.pts[an.tr.pts.length - 1], vx2 = an.tr.vEnd[0], vy2 = an.tr.vEnd[1];
@@ -224,10 +226,10 @@
                 var aa = thS * j / na;
                 arc.push([xs + ra * Math.cos(aa), ys + ra * Math.sin(aa)]);
               }
-              curves2.push({ pts: arc, color: 0xffd166, op: 0.95 });
-              curves2.push({ pts: [[xs, ys], [xs + 1.55 * ra, ys]], color: 0xffd166, op: 0.4 });
-              curves2.push({ pts: [[xs, ys], [xs + 1.55 * ra * Math.cos(thS), ys + 1.55 * ra * Math.sin(thS)]], color: 0xffd166, op: 0.4 });
-              markers2.push({ x: xs + 1.3 * ra * Math.cos(thS / 2), y: ys + 1.3 * ra * Math.sin(thS / 2), color: 0xffd166, r: 0.004, label: 'θ = ' + fmt(VF.Scatter.fold(an.defl.theta) * 180 / Math.PI) + '°' });
+              curves2.push({ pts: arc, color: aY, op: 0.95 });
+              curves2.push({ pts: [[xs, ys], [xs + 1.55 * ra, ys]], color: aY, op: 0.4 });
+              curves2.push({ pts: [[xs, ys], [xs + 1.55 * ra * Math.cos(thS), ys + 1.55 * ra * Math.sin(thS)]], color: aY, op: 0.4 });
+              markers2.push({ x: xs + 1.3 * ra * Math.cos(thS / 2), y: ys + 1.3 * ra * Math.sin(thS / 2), color: aY, r: 0.004, label: 'θ = ' + fmt(VF.Scatter.fold(an.defl.theta) * 180 / Math.PI) + '°' });
             }
           }
         }
@@ -289,7 +291,7 @@
   }
   function buildScatterPanel() {
     var panel = mk('div', { 'class': 'panel-body' });
-    panel.appendChild(mk('div', { 'class': 'note', text: T('Scattering & cross-section (Streuung & Wirkungsquerschnitt): a parallel beam with impact parameter b hits a central potential V(r). The deflection function Θ(b) is computed from the exact classical scattering integral; its Jacobian gives the differential cross-section dσ/dΩ.') }));
+    panel.appendChild(mk('div', { 'class': 'note', text: T('Scattering & cross-section: a parallel beam with impact parameter b hits a central potential V(r). The deflection function Θ(b) is computed from the exact classical scattering integral; its Jacobian gives the differential cross-section dσ/dΩ.') }));
     ctl.scV = exprInput(state.scV, function (v) { state.scV = v; ctl.scPreset = null; requestScatter(); }, function () { if (scTimer) clearTimeout(scTimer); scCompute(); });
     panel.appendChild(field('V(r)', ctl.scV, 'must → 0 as r → ∞'));
     panel.appendChild(sectionTitle('Presets'));

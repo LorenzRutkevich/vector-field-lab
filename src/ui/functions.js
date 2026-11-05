@@ -254,7 +254,7 @@
         }
         viz.renderFunctionCurve({ main: state.showFunc ? main : [], taylor: tay, marker: marker }, { color: s.color });
       }
-      setStats('f(x) &nbsp; f(a) = ' + fmt(f.value) + (extras.length ? ' &nbsp;·&nbsp; ' + (extras.length + 1) + ' curves' : '') + (f.adOK ? '' : ' &nbsp;(FD)'));
+      setStats('f(x) &nbsp; f(a) = ' + fmt(f.value) + (extras.length ? ' &nbsp;·&nbsp; ' + (extras.length + 1) + ' ' + T('curves') : '') + (f.adOK ? '' : ' &nbsp;(FD)'));
     } else if (state.funcType === '2d') {
       var N = Math.min(state.funcRes, 90), gx = [], series2 = [{ fn: rmask(f.fn), raw: f.fn, color: null, primary: true }], allV = [], b, a, k;
       for (i = 0; i < N; i++) gx.push(-R + 2 * R * i / (N - 1));
@@ -406,7 +406,7 @@
             var bd = rowC.boundaries[bi];
             var gW = (function (bfn) { return function (x2, y2) { return bfn(x2, y2, 0, tc); }; })(bd.fn);
             var chains = VF.Manifolds.levelCurves2D(gW, 0, -R, R, -R, R, 96);
-            var cands = VF.Manifolds.lagrangeCandidates(chains, fOf, gradOf(f.ast, f.fn), gradOf(bd.ast, bd.fn));
+            var cands = VF.Manifolds.lagrangeCandidates(chains, fOf, gradOf(f.ast, f.fn), gradOf(bd.ast, bd.fn), gW);
             for (pj = 0; pj < cands.length; pj++) if (!om || om(cands[pj].x, cands[pj].y)) allCands.push(cands[pj]);
             drawChains(chains, om);
           }
@@ -431,7 +431,7 @@
         }
         f.lagResult = { chains: totalChains, open: nOpen, cands: ded2 };
       }
-      setStats('z = f(x,y) &nbsp; f(a,b) = ' + fmt(f.value) + (extras.length ? ' &nbsp;·&nbsp; ' + (extras.length + 1) + ' surfaces' : '') +
+      setStats('z = f(x,y) &nbsp; f(a,b) = ' + fmt(f.value) + (extras.length ? ' &nbsp;·&nbsp; ' + (extras.length + 1) + ' ' + T('surfaces') : '') +
         (f.lagResult ? ' &nbsp;·&nbsp; Lagrange: ' + f.lagResult.cands.length : '') + (f.adOK ? '' : ' &nbsp;(FD)'));
     } else {
       var sfield = VF.FieldMath.scalarField(rmask(f.fn), 'f'), nn = Math.min(state.scalarN, 16);
@@ -539,8 +539,8 @@
           VF.vizHelpers.addArrowTo(viz.groupFunc, cp3, [cp3[0] + cdd.nf[0] * R * 0.24, cp3[1] + cdd.nf[1] * R * 0.24, cp3[2] + cdd.nf[2] * R * 0.24], 0xff5cc8, { headLen: R * 0.045 });
         }
       }
-      setStats('f(x,y,z) volume &nbsp; f(P) = ' + fmt(f.value) +
-        (f.lagResult ? ' &nbsp;·&nbsp; Lagrange: ' + f.lagResult.cands.length : '') + (f.adOK ? '' : ' &nbsp;(finite-diff derivs)'));
+      setStats('f(x,y,z) ' + T('volume') + ' &nbsp; f(P) = ' + fmt(f.value) +
+        (f.lagResult ? ' &nbsp;·&nbsp; Lagrange: ' + f.lagResult.cands.length : '') + (f.adOK ? '' : ' &nbsp;' + T('(finite-diff derivs)')));
     }
     setFormula('f = ' + esc(funcExpr()) +
       (f.cons ? ' &nbsp;·&nbsp; {' + esc(f.cons.shown.join(';  ')) + '}' : ''));
@@ -554,13 +554,13 @@
     var html = '<div class="ro-line"><span>f' + pt + '</span><b>' + fmt(f.value) + '</b></div>';
     if (f.regionFn && f.regionFn(f.P.x, f.P.y, f.P.z, state.t) === 0)
       html += '<div class="muted small">' + T('P violates the constraints: the graph is hidden there, but f and its derivatives are still defined.') + '</div>';
-    html += '<div class="ro-sub">Gradient ∇f&nbsp; (' + (f.adOK ? 'exact' : 'finite-diff') + ')</div><div class="ro-vec">' + vrow(f.grad) + '</div>';
-    html += '<div class="ro-sub">Jacobian J = ∇fᵀ&nbsp; (1×' + n + ')</div><div class="ro-vec">' + jrow(f.grad) + '</div>';
-    html += '<div class="ro-sub">Hessian H&nbsp; (' + n + '×' + n + ')</div>' + matHtml(f.hess);
-    html += '<div class="ro-sub">Taylor polynomial (degree ' + state.taylorDeg + ')</div>';
-    if (!f.adOK) html += '<div class="muted small">Exact Taylor needs elementary functions; ∇f and H above use finite differences.</div>';
+    html += '<div class="ro-sub">' + T('Gradient ∇f') + '&nbsp; (' + T(f.adOK ? 'exact' : 'finite-diff') + ')</div><div class="ro-vec">' + vrow(f.grad) + '</div>';
+    html += '<div class="ro-sub">' + T('Jacobian J = ∇fᵀ') + '&nbsp; (1×' + n + ')</div><div class="ro-vec">' + jrow(f.grad) + '</div>';
+    html += '<div class="ro-sub">' + T('Hessian H') + '&nbsp; (' + n + '×' + n + ')</div>' + matHtml(f.hess);
+    html += '<div class="ro-sub">' + T('Taylor polynomial') + ' (' + T('degree') + ' ' + state.taylorDeg + ')</div>';
+    if (!f.adOK) html += '<div class="muted small">' + T('Exact Taylor needs elementary functions; ∇f and H above use finite differences.') + '</div>';
     else if (state.funcType === '1d') html += '<div class="taylor-poly">' + taylor1DHtml(f, state.taylorDeg) + '</div>';
-    else html += '<div class="muted small">2nd-order form: f(P) + ∇f·Δ + ½·Δᵀ·H·Δ&nbsp; (∇f, H above). Surface drawn to degree ' + state.taylorDeg + '.</div>';
+    else html += '<div class="muted small">' + T('2nd-order form:') + ' f(P) + ∇f·Δ + ½·Δᵀ·H·Δ&nbsp; (' + T('∇f, H above') + '). ' + T('Surface drawn to degree') + ' ' + state.taylorDeg + '.</div>';
     html += tdReadoutHtml(f);
     if (f.cons && (state.funcType === '2d' || state.funcType === '3d')) html += lagReadoutHtml(f);
     if (state.ctOn) html += ctReadoutHtml(f);
@@ -713,11 +713,11 @@
     var pt = '(' + fmt(state.fa) + ', ' + fmt(state.fb) + ', ' + fmt(state.fc) + ')';
     var curl = [f.jac[2][1] - f.jac[1][2], f.jac[0][2] - f.jac[2][0], f.jac[1][0] - f.jac[0][1]];
     var html = '<div class="ro-line"><span>F' + pt + '</span><b>' + vrow(f.Fval) + '</b></div>';
-    html += '<div class="ro-sub">Jacobian J = ∂Fᵢ/∂xⱼ&nbsp; (3×3, ' + (f.adOK ? 'exact' : 'finite-diff') + ')</div>' + matHtml(f.jac);
+    html += '<div class="ro-sub">' + T('Jacobian J = ∂Fᵢ/∂xⱼ') + '&nbsp; (3×3, ' + T(f.adOK ? 'exact' : 'finite-diff') + ')</div>' + matHtml(f.jac);
     html += '<div class="ro-line" style="margin-top:8px"><span>det J</span><b>' + fmt(La.det(f.jac)) + '</b>' +
       '<span>tr J = ∇·F</span><b>' + fmt(La.trace(f.jac)) + '</b></div>';
-    html += '<div class="ro-sub">∇×F (antisymmetric part of J)</div><div class="ro-vec">' + vrow(curl) + '</div>';
-    html += '<div class="muted small">Here J is a genuine matrix: its trace is the divergence and its antisymmetric part is the curl. (For a scalar f, J is just ∇fᵀ.)</div>';
+    html += '<div class="ro-sub">' + T('∇×F (antisymmetric part of J)') + '</div><div class="ro-vec">' + vrow(curl) + '</div>';
+    html += '<div class="muted small">' + T('Here J is a genuine matrix: its trace is the divergence and its antisymmetric part is the curl. (For a scalar f, J is just ∇fᵀ.)') + '</div>';
     if (state.tdOn) {
       html += '<div class="ro-sub">' + T('Total derivative (totales Differential)') + '</div>';
       html += '<div class="muted small">' + T('DF(P) = J: the Jacobian is the total derivative of a vector map, the linear map h ↦ J·h drawn as the deformed cube.') + '</div>';

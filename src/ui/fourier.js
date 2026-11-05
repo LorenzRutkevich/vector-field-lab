@@ -51,8 +51,8 @@
       if (state.fourShowHarm) for (var h = 1; h <= Math.min(N, 8); h++) { var hp = VF.Fourier.harmonic(ser, h), hc = []; for (i = 0; i < ser.x.length; i++) hc.push([ser.x[i], hp[i]]); curves.push({ pts: hc, color: SERIES_COLORS[h % SERIES_COLORS.length], op: 0.4 }); }
       curves.push({ pts: sc, color: 0x4cc9f0, op: 1 });
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [lo - pad, hi + pad], xlabel: 'x', ylabel: 'f', curves: curves });
-      setFormula('Fourier series &nbsp; S_N(x), N = <b>' + N + '</b> &nbsp;·&nbsp; f(x) = <b>' + esc(state.fourF) + '</b>');
-      setStats('period 2L = ' + fmt(2 * L) + ' · ' + N + ' terms · a₀/2 = ' + fmt(ser.a[0] / 2));
+      setFormula(T('Fourier series') + ' &nbsp; S_N(x), N = <b>' + N + '</b> &nbsp;·&nbsp; f(x) = <b>' + esc(state.fourF) + '</b>');
+      setStats(T('period') + ' 2L = ' + fmt(2 * L) + ' · ' + N + ' ' + T('terms') + ' · a₀/2 = ' + fmt(ser.a[0] / 2));
       buildSpectrum(ser, N);
       fourReadout(ser, N);
     } else {
@@ -69,7 +69,7 @@
         for (var ei = 0; ei < tailN; ei++) { var em = Math.max(tf.mag[ei], tf.mag[tf.mag.length - 1 - ei]); if (em > edge) edge = em; }
         edge /= tf.max;
       }
-      setFormula('Fourier transform &nbsp; F(k) = ∫ f e^(−ikx) dx &nbsp;·&nbsp; f(x) = <b>' + esc(state.fourF) + '</b>');
+      setFormula(T('Fourier transform') + ' &nbsp; F(k) = ∫ f e^(−ikx) dx &nbsp;·&nbsp; f(x) = <b>' + esc(state.fourF) + '</b>');
       setStats('Δx ≈ ' + fmt(dx) + ' · Δk ≈ ' + fmt(dk) + ' · Δx·Δk ≈ ' + fmt(dx * dk));
       if (dom.fourSpectrum) dom.fourSpectrum.innerHTML = '';
       fourReadoutT(dx, dk, edge);
@@ -96,18 +96,18 @@
   }
   function fourReadout(ser, N) {
     if (!dom.fourReadout) return;
-    var html = '<div class="ro-line"><span>terms N</span><b>' + N + '</b><span>a₀/2</span><b>' + fmt(ser.a[0] / 2) + '</b></div>';
-    html += '<div class="ro-sub">First coefficients</div><table class="eig">';
+    var html = '<div class="ro-line"><span>' + T('terms N') + '</span><b>' + N + '</b><span>a₀/2</span><b>' + fmt(ser.a[0] / 2) + '</b></div>';
+    html += '<div class="ro-sub">' + T('First coefficients') + '</div><table class="eig">';
     for (var n = 1; n <= Math.min(N, 5); n++) html += '<tr><td class="lam">n = ' + n + '</td><td class="vec">aₙ = ' + fmt(ser.a[n]) + ', &nbsp; bₙ = ' + fmt(ser.b[n]) + '</td></tr>';
     html += '</table>';
-    html += '<div class="muted small">S_N = a₀/2 + Σ aₙcos(nπx/L) + bₙsin(nπx/L). The bar chart is the amplitude spectrum √(aₙ²+bₙ²). Near a jump the overshoot never dies: Gibbs.</div>';
+    html += '<div class="muted small">S_N = a₀/2 + Σ aₙcos(nπx/L) + bₙsin(nπx/L). ' + T('The bar chart is the amplitude spectrum √(aₙ²+bₙ²). Near a jump the overshoot never dies: Gibbs.') + '</div>';
     dom.fourReadout.innerHTML = html;
   }
   function fourReadoutT(dx, dk, edge) {
     if (!dom.fourReadout) return;
     var html = '<div class="ro-line"><span>Δx</span><b>' + fmt(dx) + '</b><span>Δk</span><b>' + fmt(dk) + '</b></div>' +
-      '<div class="hint-good">Δx·Δk ≈ <b>' + fmt(dx * dk) + '</b>. A signal cannot be sharp in both x and k at once. Narrow it here and it must spread there. For a Gaussian the product is minimal (½), which is the seed of the Heisenberg uncertainty relation Δx·Δp ≥ ℏ/2.</div>';
-    if (edge > 0.05) html += '<div class="muted small">The spectrum has not decayed by k = ±12: sharp edges put power into arbitrarily high k, so the true Δk (and with it Δx·Δk) is <b>unbounded</b>; the number above is limited by the plot window.</div>';
+      '<div class="hint-good">Δx·Δk ≈ <b>' + fmt(dx * dk) + '</b>. ' + T('A signal cannot be sharp in both x and k at once. Narrow it here and it must spread there. For a Gaussian the product is minimal (½), which is the seed of the Heisenberg uncertainty relation Δx·Δp ≥ ℏ/2.') + '</div>';
+    if (edge > 0.05) html += '<div class="muted small">' + T('The spectrum has not decayed by k = ±12: sharp edges put power into arbitrarily high k, so the true Δk (and with it Δx·Δk) is <b>unbounded</b>; the number above is limited by the plot window.') + '</div>';
     dom.fourReadout.innerHTML = html;
   }
   function buildFourierPanel() {

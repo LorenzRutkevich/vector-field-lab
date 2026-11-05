@@ -71,6 +71,7 @@
     if (state.wvEq === 'schr') { ym = 1e-9; for (i = 0; i < g0.dens.length; i++) if (g0.dens[i] > ym) ym = g0.dens[i]; ym = Math.max(ym, Math.sqrt(ym)); }
     cur.waves = { a: a, b: b, ghost: ghost, ym: ym * 1.15, umin: umin, amax: amax, E0: null };
     state.wvT = 0;
+    if (ctl.wvTSlider) animSync(ctl.wvTSlider, ctl.wvTVal, 0);   /* the t control must follow the reset clock */
     renderWavesView();
   }
   function renderWavesView() {

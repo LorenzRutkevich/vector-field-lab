@@ -26,7 +26,7 @@
     { name: 'V = 2|x|', V: '2*|x|', L: 8, mode: 'states', desc: 'Linear "quantum bouncer" well: anharmonic, unequal spacing.' },
     { name: 'tunnelling ▶', V: '3*(|x|<0.4)', L: 12, mode: 'packet', pk: { x0: -5, sigma: 1.5, k0: 2 }, desc: 'A barrier of height 3 but packet energy ⟨E⟩ ≈ 2.1; classically it must bounce, yet part of |ψ|² appears beyond the barrier: tunnelling.' },
     { name: 'free packet ▶', V: '0', L: 14, mode: 'packet', pk: { x0: -8, sigma: 1, k0: 3 }, desc: 'A free Gaussian packet moves at the group velocity k₀ and spreads as it travels: dispersion of a matter wave.' },
-    { name: 'beats ψ₀+ψ₁ ▶', V: '0.5*x^2', L: 8, mode: 'super', desc: 'An equal superposition of two eigenstates is NOT stationary: |ψ|² sloshes at the beat frequency ω = E₁ − E₀.' }
+    { name: 'beats ψ₀+ψ₁ ▶', V: '0.5*x^2', L: 8, mode: 'super', sup: [0, 1], desc: 'An equal superposition of two eigenstates is NOT stationary: |ψ|² sloshes at the beat frequency ω = E₁ − E₀.' }
   ];
   var qmTimer = null;
   function requestQMSolve() { if (qmTimer) clearTimeout(qmTimer); qmTimer = setTimeout(qmSolve, 260); }
@@ -78,7 +78,7 @@
       }
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [ymin, ymax], xlabel: 'x', ylabel: 'E', curves: curves, hlines: hlines });
       setFormula('Schrödinger &nbsp; −½ψ″ + V ψ = E ψ &nbsp;·&nbsp; V(x) = <b>' + esc(state.qmV) + '</b>');
-      setStats((state.qmSquare ? '|ψ|²' : 'ψ') + ' of the lowest ' + k + ' states · E₀ = ' + fmt(E0) + ' · ΔE ≈ ' + fmt(spacing));
+      setStats((state.qmSquare ? '|ψ|²' : 'ψ') + ' ' + T('of the lowest') + ' ' + k + ' ' + T('states') + ' · E₀ = ' + fmt(E0) + ' · ΔE ≈ ' + fmt(spacing));
     } else {
       if (!cur.qm.packet) qmBuildPacket();
       var pk = cur.qm.packet, ev = VF.QM.evolve(sol, pk, state.qmT), Eexp = 0;
@@ -100,8 +100,8 @@
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [e2min, e2max], xlabel: 'x', ylabel: 'E', curves: curves, hlines: hlines, markers: markers });
       var sn1 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN1))), sn2 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN2)));
       setFormula((state.qmMode === 'super'
-        ? 'Superposition &nbsp; ψ = ' + (sn1 === sn2 ? 'ψ' + subN(sn1) : '(ψ' + subN(sn1) + ' + ψ' + subN(sn2) + ')/√2')
-        : 'Wave packet &nbsp; ψ(x,t) = Σ cₙ ψₙ e^(−iEₙt)') + ' &nbsp;·&nbsp; V(x) = <b>' + esc(state.qmV) + '</b>');
+        ? T('Superposition') + ' &nbsp; ψ = ' + (sn1 === sn2 ? 'ψ' + subN(sn1) : '(ψ' + subN(sn1) + ' + ψ' + subN(sn2) + ')/√2')
+        : T('Wave packet') + ' &nbsp; ψ(x,t) = Σ cₙ ψₙ e^(−iEₙt)') + ' &nbsp;·&nbsp; V(x) = <b>' + esc(state.qmV) + '</b>');
       setStats('|ψ(x,t)|² · t = ' + fmt(state.qmT) + ' · ⟨E⟩ = ' + fmt(Eexp) + ' · ⟨x⟩ = ' + fmt(ev.xmean) + ' · ‖ψ‖ = ' + fmt(ev.norm));
       cur.qm.lastEexp = Eexp;
     }
@@ -201,6 +201,10 @@
       state.qmX0 = p.pk.x0; syncSlider(ctl.qmX0S, p.pk.x0);
       state.qmSigma = p.pk.sigma; syncSlider(ctl.qmSigmaS, p.pk.sigma);
       state.qmK0 = p.pk.k0; syncSlider(ctl.qmK0S, p.pk.k0);
+    }
+    if (p.sup) {                                   /* the beats preset names its pair ψ₀+ψ₁ */
+      state.qmN1 = p.sup[0]; ctl.qmN1I.value = fmt(p.sup[0]);
+      state.qmN2 = p.sup[1]; ctl.qmN2I.value = fmt(p.sup[1]);
     }
     state.qmMode = p.mode; refreshQMInputs();
     if (ctl.qmDesc) ctl.qmDesc.innerHTML = '<b>' + T(p.name) + '</b>: ' + T(p.desc);

@@ -510,7 +510,10 @@
   function applyCurvePreset(p) {
     state.crx = p.r[0]; state.cry = p.r[1]; state.crz = p.r[2];
     ctl.fcrx.value = p.r[0]; ctl.fcry.value = p.r[1]; ctl.fcrz.value = p.r[2];
-    if (p.t) { state.ct0 = p.t[0]; state.ct1 = p.t[1]; state.ctval = p.t[0]; ctl.fcT0.value = fmt(p.t[0]); ctl.fcT1.value = fmt(p.t[1]); updateCurveRange(); }
+    if (p.t) {
+      state.ct0 = p.t[0]; state.ct1 = p.t[1]; state.ctval = p.t[0]; ctl.fcT0.value = fmt(p.t[0]); ctl.fcT1.value = fmt(p.t[1]); updateCurveRange();
+      ctl.fcTval.value = state.ctval; ctl.fcTvalVal.value = fmt(state.ctval);   /* in range, so updateCurveRange left the thumb stale */
+    }
     fieldCurveUpdate();
   }
   function fieldCurveUpdate() {
@@ -545,7 +548,7 @@
   }
   function toggleCurve() {
     state.curvePlaying = !state.curvePlaying;
-    ctl.fcPlay.textContent = state.curvePlaying ? T('❚❚ Pause') : T('▶ Play');
+    ctl.fcPlay.textContent = state.curvePlaying ? T('❚❚ Pause') : T('▶ Play trace');
     ctl.fcPlay.classList.toggle('active', state.curvePlaying);
   }
   function drawFieldCurve() {
@@ -623,7 +626,7 @@
     if (state.mode !== 'fields' || !state.pointValuesOn || !cur.input) { viz.clearPointMarker(); return; }
     var FM = VF.FieldMath, px = state.px, py = state.py, pz = state.pz, t = state.t;
     viz.setPointMarker([px, py, pz], 0xff5cc8, state.R * 0.03);
-    function shown(op) { return state.operation === op ? ' <span class="shown">◀ in graph</span>' : ''; }
+    function shown(op) { return state.operation === op ? ' <span class="shown">◀ ' + T('in graph') + '</span>' : ''; }
     var html = '<div class="ro-line"><span>P</span><b>(' + fmt(px) + ', ' + fmt(py) + ', ' + fmt(pz) + ')</b></div>';
     if (cur.input.kind === 'vector') {
       var F = cur.input.at(px, py, pz, t);

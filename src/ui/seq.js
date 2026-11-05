@@ -27,14 +27,17 @@
       { name: 'Σ 1/2^n → 1', e: '1/2^n', L: '1' }, { name: 'Σ 1/n (harmonic, divergent)', e: '1/n', L: '0' }
     ],
     fseq: [
-      { name: 'x^n on [0,1]: not uniform', f: 'x^n', lim: '0', a: 0, b: 1 },
+      { name: 'x^n on [0,1]: not uniform', f: 'x^n', lim: '(x == 1)', a: 0, b: 1 },   /* the pointwise limit jumps to 1 at x = 1 */
       { name: 'sin(nx)/n: uniform', f: 'sin(n*x)/n', lim: '0', a: 0, b: 6.28 },
       { name: 'x/n: uniform', f: 'x/n', lim: '0', a: 0, b: 5 },
       { name: 'n·x·e^(−n·x²): not uniform', f: 'n*x*exp(-n*x^2)', lim: '0', a: 0, b: 2 }
     ]
   };
   function sqCompile(src, twoVar) {
-    var t = String(src).replace(/\bn\b/g, twoVar ? 'y' : 'x');
+    /* rename the index n inside whole identifiers, so implicit products survive:
+       2n (no word boundary before n), n(n+1), and nx / xn in fₙ(x) */
+    var nv = twoVar ? 'y' : 'x', only = twoVar ? /^[nx]+$/ : /^n+$/;
+    var t = String(src).replace(/[A-Za-z_][A-Za-z0-9_]*/g, function (id) { return only.test(id) ? id.replace(/n/g, nv) : id; });
     var v = VF.Parser.validate(t);
     if (!v.ok) return null;
     return VF.Parser.compile(t).fn;

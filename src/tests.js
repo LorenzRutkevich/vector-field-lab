@@ -198,6 +198,18 @@
       else lagOK = false;
     }
     ok('manifold: Lagrange x²−y² on circle → ±(2,0) max λ=1, (0,±2) min λ=−1', lagOK && nmax === 2 && nmin === 2);
+    /* f varies slowly along the curve here, so the polygon's chord error used to
+       flip the tag: with g − c given, candidates are projected onto the curve */
+    var lagP = Mf.lagrangeCandidates(lc,
+      function (x, y) { return x * x + y * y - x - y; },
+      function (x, y) { return [2 * x - 1, 2 * y - 1]; },
+      function (x, y) { return [2 * x, 2 * y]; },
+      function (x, y) { return x * x + y * y - 4; });
+    var lpMax = null, lpMin = null;
+    for (lci = 0; lci < lagP.length; lci++) { if (lagP[lci].kind === 'max') lpMax = lagP[lci]; if (lagP[lci].kind === 'min') lpMin = lagP[lci]; }
+    ok('manifold: Lagrange x²+y²−x−y on circle r=2 → max 4+2√2 @ −(√2,√2), min 4−2√2 (on the curve, tags right)',
+      lagP.length === 2 && lpMax !== null && lpMin !== null && approx(lpMax.f, 4 + 2 * Math.SQRT2, 1e-3) && approx(lpMax.x, -Math.SQRT2, 1e-3) &&
+      approx(lpMin.f, 4 - 2 * Math.SQRT2, 1e-3) && approx(lpMin.y, Math.SQRT2, 1e-3));
     var msh3 = Mf.marchingTets(function (x, y, z) { return x * x + y * y + z * z - 9; }, 0, { min: [-5, -5, -5], max: [5, 5, 5] }, 30);
     var l3 = Mf.lagrangeCandidates3D(msh3,
       function (x, y, z) { return 2 * x - y - 2 * z; },
@@ -711,6 +723,37 @@
     var crH = Cx.crCheck(function (x2, y2) { return x2 * x2 - y2 * y2; }, function (x2, y2) { return 2 * x2 * y2; }, 0.7, 0.4);
     var crA = Cx.crCheck(function (x2, y2) { return x2; }, function (x2, y2) { return -y2; }, 0.7, 0.4);
     ok('Cplx: CR holds for z², fails for the conjugate map', crH.conformal === true && crA.conformal === false);
+
+    /* --- Optics core (optics.js) ------------------------------------------- */
+    var Op = VF.Optics;
+    if (Op) {
+      var fr = Op.fresnel(1, 1.5, 0.6);
+      ok('Optics: Fresnel R + T = 1 (s and p, air → glass)', approx(fr.Rs + fr.Ts, 1, 1e-12) && approx(fr.Rp + fr.Tp, 1, 1e-12));
+      var fb = Op.fresnel(1, 1.5, Op.brewster(1, 1.5));
+      ok('Optics: r∥ = 0 at the Brewster angle', fb.Rp < 1e-24 && fb.Rs > 0.1);
+      var ft = Op.fresnel(1.5, 1, 60 * Math.PI / 180);
+      ok('Optics: total internal reflection R = 1 beyond θc', ft.tir && approx(ft.Rs, 1, 1e-12) && approx(ft.Rp, 1, 1e-12));
+      ok('Optics: evanescent depth λ/(2π√(n₁²sin²θ − n₂²))', approx(ft.depth, 1 / (2 * Math.PI * Math.sqrt(2.25 * 0.75 - 1)), 1e-12));
+      var f0 = Op.fresnel(1, 1.5, 0);
+      ok('Optics: normal incidence r = (1 − n)/(1 + n) for both (Gross sign convention)', approx(f0.rs.re, -0.2, 1e-12) && approx(f0.rp.re, -0.2, 1e-12));
+      var fm = Op.fresnel(1, Op.C(0.13, 3.99), 0);
+      ok('Optics: silver reflects ≈ 97 % at normal incidence', approx(fm.Rs, (Math.pow(0.87, 2) + 3.99 * 3.99) / (Math.pow(1.13, 2) + 3.99 * 3.99), 1e-9));
+      var rc = Op.stokes([Op.C(Math.SQRT1_2), Op.C(0, -Math.SQRT1_2)]);
+      ok('Optics: (1, −i)/√2 has S₃ = −1 (right-circular, Gross)', approx(rc[3], -1, 1e-12));
+      var fre = [1, 2, 3, 4, 0, 0, 0, 0], fim = [0, 0, 0, 0, 0, 0, 0, 0], fr0 = fre.slice();
+      Op.fft(fre, fim, false); Op.fft(fre, fim, true);
+      ok('Optics: FFT round trip', approx(fre[2], fr0[2], 1e-12) && approx(fim[3], 0, 1e-12));
+      ok('Optics: Airy first zero at x = 3.8317', Op.airy(3.8317) < 1e-8 && approx(Op.besselJ0(2.4048), 0, 1e-4));
+      /* equal-energy white (illuminant E) has X = Y = Z by construction of the CIE functions */
+      var wt = Op.spectrumXYZ(function () { return 1; });
+      ok('Optics: CIE fit, a flat spectrum gives X = Y = Z (illuminant E)', approx(wt[0] / wt[1], 1, 0.01) && approx(wt[2] / wt[1], 1, 0.01));
+    }
+
+    /* labs loaded after this file (Optics) register their own checks here */
+    var extra = VF.extraTests || [];
+    for (var xt = 0; xt < extra.length; xt++) {
+      try { extra[xt](ok, approx); } catch (e) { ok('extra tests crashed: ' + (e && e.message), false); }
+    }
 
     var passed = 0;
     for (var r = 0; r < results.length; r++) if (results[r].pass) passed++;

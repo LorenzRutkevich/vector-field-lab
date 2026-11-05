@@ -117,9 +117,9 @@
       var g = mf.grid, A = Math.max(Math.abs(g.kmin), Math.abs(g.kmax)) || 1;
       viz.renderManifoldSurface({ pos: g.pos, K: g.K, res: g.res, local: mf.local },
         { showSurface: state.mShowSurf, showTangent: state.mShowTangent, showNormal: state.mShowNormal, cmin: -A, cmax: A, map: VF.Colormaps.get('coolwarm') });
-      updateColorbar('coolwarm', -A, A, 'Gaussian K', true);
+      updateColorbar('coolwarm', -A, A, T('Gaussian K'), true);
       setFormula('φ(u,v) = (' + esc(state.msx) + ', ' + esc(state.msy) + ', ' + esc(state.msz) + ')');
-      setStats('parametric surface · area ≈ ' + fmt(g.area) + ' · χ ≈ ' + fmt(Math.round(g.chi * 10) / 10));
+      setStats(T('parametric surface') + ' · ' + T('area') + ' ≈ ' + fmt(g.area) + ' · χ ≈ ' + fmt(Math.round(g.chi * 10) / 10));
     } else if (mf.kind === 'levelset') {
       hideColorbar();
       var snap = (state.mShowLvlTangent || state.mShowLvlNormal) ? mLevelSnap(mf) : null;
@@ -130,14 +130,14 @@
       });
       viz.setPointMarker([state.mgx, state.mgy, state.mgz], 0xffe066, state.R * 0.03);
       setFormula('g(x,y,z) = ' + esc(state.mg) + ' &nbsp;=&nbsp; ' + fmt(state.mLevel));
-      setStats('level set · ' + Math.round(mf.mesh.pos.length / 3) + ' triangles · ' + mf.crit.length + ' critical point(s)');
+      setStats(T('level set') + ' · ' + Math.round(mf.mesh.pos.length / 3) + ' ' + T('triangles') + ' · ' + mf.crit.length + ' ' + T('critical point(s)'));
     } else {
       hideColorbar();
       var fr = VF.Manifolds.curveFrame(mf.asts, mf.fns, state.mctval);
       mf.frame = fr;
       viz.renderManifoldCurve({ pts: state.mShowCurve ? mf.pts : [], frame: state.mShowFrame ? { p: fr.r, T: fr.T, N: fr.N, B: fr.B } : null });
       setFormula('r(t) = (' + esc(state.mcx) + ', ' + esc(state.mcy) + ', ' + esc(state.mcz) + ')');
-      setStats('curve (1-manifold) · t = ' + fmt(state.mctval) + ' · κ = ' + fmt(fr.kappa) + ' · τ = ' + fmt(fr.tau));
+      setStats(T('curve (1-manifold)') + ' · t = ' + fmt(state.mctval) + ' · κ = ' + fmt(fr.kappa) + ' · τ = ' + fmt(fr.tau));
     }
   }
 
@@ -151,18 +151,18 @@
     var l = mf.local, g = mf.grid;
     var cls = l.K > 1e-3 ? 'elliptic (K > 0, bowl-like)' : (l.K < -1e-3 ? 'hyperbolic (K < 0, saddle-like)' : (Math.abs(l.k1) + Math.abs(l.k2) > 1e-2 ? 'parabolic (K = 0, one curvature)' : 'planar'));
     var html = '<div class="ro-line"><span>φ(u,v)</span><b>' + vrow(l.phi) + '</b></div>';
-    html += '<div class="ro-sub">Tangent vectors φ_u, φ_v ' + (l.adOK ? '' : '(finite-diff)') + '</div><div class="ro-vec">' + vrow(l.pu) + '<br>' + vrow(l.pv) + '</div>';
-    html += '<div class="ro-sub">Unit normal n</div><div class="ro-vec">' + vrow(l.n) + '</div>';
-    html += '<div class="ro-sub">First fundamental form &nbsp;E, F, G</div><div class="ro-vec">' + fmt(l.E) + ',&nbsp; ' + fmt(l.F) + ',&nbsp; ' + fmt(l.G) + '</div>';
-    html += '<div class="ro-sub">Second fundamental form &nbsp;L, M, N</div><div class="ro-vec">' + fmt(l.L) + ',&nbsp; ' + fmt(l.M) + ',&nbsp; ' + fmt(l.N) + '</div>';
-    html += '<div class="ro-line"><span>Gaussian K</span><b>' + fmt(l.K) + '</b><span>mean H</span><b>' + fmt(l.H) + '</b></div>';
-    html += '<div class="ro-line"><span>principal κ₁, κ₂</span><b>' + fmt(l.k1) + ',&nbsp; ' + fmt(l.k2) + '</b></div>';
+    html += '<div class="ro-sub">' + T('Tangent vectors') + ' φ_u, φ_v ' + (l.adOK ? '' : T('(finite-diff)')) + '</div><div class="ro-vec">' + vrow(l.pu) + '<br>' + vrow(l.pv) + '</div>';
+    html += '<div class="ro-sub">' + T('Unit normal n') + '</div><div class="ro-vec">' + vrow(l.n) + '</div>';
+    html += '<div class="ro-sub">' + T('First fundamental form') + ' &nbsp;E, F, G</div><div class="ro-vec">' + fmt(l.E) + ',&nbsp; ' + fmt(l.F) + ',&nbsp; ' + fmt(l.G) + '</div>';
+    html += '<div class="ro-sub">' + T('Second fundamental form') + ' &nbsp;L, M, N</div><div class="ro-vec">' + fmt(l.L) + ',&nbsp; ' + fmt(l.M) + ',&nbsp; ' + fmt(l.N) + '</div>';
+    html += '<div class="ro-line"><span>' + T('Gaussian K') + '</span><b>' + fmt(l.K) + '</b><span>' + T('mean H') + '</span><b>' + fmt(l.H) + '</b></div>';
+    html += '<div class="ro-line"><span>' + T('principal κ₁, κ₂') + '</span><b>' + fmt(l.k1) + ',&nbsp; ' + fmt(l.k2) + '</b></div>';
     if (l.singular) html += '<div class="hint-bad">' + T('φ_u × φ_v = 0 here: the parametrization is singular at this point (e.g. a pole), so K, H and the point type cannot be read off in these coordinates.') + '</div>';
-    else html += '<div class="hint-good">Point is <b>' + cls + '</b>.</div>';
-    html += '<div class="ro-sub">Global: Gauss–Bonnet</div>';
-    html += '<div class="ro-line"><span>area</span><b>' + fmt(g.area) + '</b><span>∮K dA</span><b>' + fmt(g.totalK) + '</b></div>';
+    else html += '<div class="hint-good">' + T('Point is') + ' <b>' + T(cls) + '</b>.</div>';
+    html += '<div class="ro-sub">' + T('Global: Gauss–Bonnet') + '</div>';
+    html += '<div class="ro-line"><span>' + T('area') + '</span><b>' + fmt(g.area) + '</b><span>∮K dA</span><b>' + fmt(g.totalK) + '</b></div>';
     html += '<div class="ro-line"><span>Euler χ = ∮K dA / 2π</span><b>' + fmt(g.chi) + '</b></div>';
-    html += '<div class="muted small">χ is meaningful only for a <i>closed</i> surface fully covered by (u,v): sphere → 2, torus → 0.</div>';
+    html += '<div class="muted small">' + T('χ is meaningful only for a <i>closed</i> surface fully covered by (u,v): sphere → 2, torus → 0.') + '</div>';
     dom.manifoldReadout.innerHTML = html;
   }
   function mLevelReadout(mf) {
@@ -174,11 +174,11 @@
     var onSurf = Math.abs(gval - state.mLevel) < 0.03 * state.R * gn || Math.abs(gval - state.mLevel) < 1e-9;
     var critAtLevel = false;
     for (var i = 0; i < mf.crit.length; i++) { var cp = mf.crit[i]; if (Math.abs(mf.fn(cp[0], cp[1], cp[2], 0) - state.mLevel) < 0.15) critAtLevel = true; }
-    var html = '<div class="ro-line"><span>level c</span><b>' + fmt(state.mLevel) + '</b></div>';
-    html += '<div class="ro-sub">At P = (' + fmt(gx) + ', ' + fmt(gy) + ', ' + fmt(gz) + ')</div>';
-    html += '<div class="ro-line"><span>g(P)</span><b>' + fmt(gval) + '</b>' + (onSurf ? '<span class="shown">on the surface</span>' : '') + '</div>';
+    var html = '<div class="ro-line"><span>' + T('level c') + '</span><b>' + fmt(state.mLevel) + '</b></div>';
+    html += '<div class="ro-sub">' + T('At P') + ' = (' + fmt(gx) + ', ' + fmt(gy) + ', ' + fmt(gz) + ')</div>';
+    html += '<div class="ro-line"><span>g(P)</span><b>' + fmt(gval) + '</b>' + (onSurf ? '<span class="shown">' + T('on the surface') + '</span>' : '') + '</div>';
     html += '<div class="ro-sub">∇g(P) &nbsp; |∇g| = ' + fmt(gn) + '</div><div class="ro-vec">' + vrow(grad) + '</div>';
-    html += '<div class="ro-sub">unit normal ∇g / |∇g|</div><div class="ro-vec">' + vrow(n) + '</div>';
+    html += '<div class="ro-sub">' + T('unit normal ∇g / |∇g|') + '</div><div class="ro-vec">' + vrow(n) + '</div>';
     /* tangent plane at the footpoint Q = P projected onto the level set */
     var snap = mLevelSnap(mf);
     if (snap.ok && !snap.singular) {
@@ -193,9 +193,9 @@
     } else {
       html += '<div class="muted small">' + T('No footpoint on g = c found near P. Move P closer to the surface.') + '</div>';
     }
-    html += '<div class="ro-line"><span>critical points of g</span><b>' + mf.crit.length + '</b></div>';
-    if (!critAtLevel) html += '<div class="hint-good"><b>c = ' + fmt(state.mLevel) + '</b> looks like a <b>regular value</b> (∇g ≠ 0 on g = c) → the level set is a smooth 2-submanifold. <i>(Regular value theorem.)</i></div>';
-    else html += '<div class="muted small"><b>Critical value:</b> ∇g = 0 somewhere on g = c, so the level set can be <b>singular</b> (e.g. the cone tip), not a smooth manifold there.</div>';
+    html += '<div class="ro-line"><span>' + T('critical points of g') + '</span><b>' + mf.crit.length + '</b></div>';
+    if (!critAtLevel) html += '<div class="hint-good"><b>c = ' + fmt(state.mLevel) + '</b> ' + T('looks like a <b>regular value</b> (∇g ≠ 0 on g = c) → the level set is a smooth 2-submanifold. <i>(Regular value theorem.)</i>') + '</div>';
+    else html += '<div class="muted small">' + T('<b>Critical value:</b> ∇g = 0 somewhere on g = c, so the level set can be <b>singular</b> (e.g. the cone tip), not a smooth manifold there.') + '</div>';
     dom.manifoldReadout.innerHTML = html;
   }
   function mCurveReadout(mf) {
@@ -206,12 +206,12 @@
       if (prev) { var d = v3(p, prev); arc += Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); }
       prev = p;
     }
-    var html = '<div class="ro-line"><span>arc length</span><b>' + fmt(arc) + '</b></div>';
-    html += '<div class="ro-sub">At t = ' + fmt(state.mctval) + '</div><div class="ro-vec">r = ' + vrow(fr.r) + '</div>';
-    html += '<div class="ro-sub">velocity r′ (tangent) &nbsp; speed = ' + fmt(fr.speed) + '</div><div class="ro-vec">' + vrow(fr.rp) + '</div>';
-    html += '<div class="ro-line"><span>curvature κ</span><b>' + fmt(fr.kappa) + '</b><span>torsion τ</span><b>' + fmt(fr.tau) + '</b></div>';
-    html += '<div class="ro-sub">Frenet frame</div><div class="ro-vec">T = ' + vrow(fr.T) + '<br>N = ' + vrow(fr.N) + '<br>B = ' + vrow(fr.B) + '</div>';
-    html += '<div class="muted small">T tangent (red), N normal (green), B binormal (blue). κ bends the curve; τ twists it out of the osculating plane.</div>';
+    var html = '<div class="ro-line"><span>' + T('arc length') + '</span><b>' + fmt(arc) + '</b></div>';
+    html += '<div class="ro-sub">' + T('At t') + ' = ' + fmt(state.mctval) + '</div><div class="ro-vec">r = ' + vrow(fr.r) + '</div>';
+    html += '<div class="ro-sub">' + T('velocity r′ (tangent) &nbsp; speed') + ' = ' + fmt(fr.speed) + '</div><div class="ro-vec">' + vrow(fr.rp) + '</div>';
+    html += '<div class="ro-line"><span>' + T('curvature κ') + '</span><b>' + fmt(fr.kappa) + '</b><span>' + T('torsion τ') + '</span><b>' + fmt(fr.tau) + '</b></div>';
+    html += '<div class="ro-sub">' + T('Frenet frame') + '</div><div class="ro-vec">T = ' + vrow(fr.T) + '<br>N = ' + vrow(fr.N) + '<br>B = ' + vrow(fr.B) + '</div>';
+    html += '<div class="muted small">' + T('T tangent (red), N normal (green), B binormal (blue). κ bends the curve; τ twists it out of the osculating plane.') + '</div>';
     dom.manifoldReadout.innerHTML = html;
   }
 
@@ -301,8 +301,9 @@
   }
 
   function updateMCurveRange() {
-    ctl.mctvalSlider.min = state.mct0; ctl.mctvalSlider.max = state.mct1;
-    if (state.mctval < state.mct0 || state.mctval > state.mct1) { state.mctval = state.mct0; ctl.mctvalSlider.value = state.mct0; ctl.mctvalVal.value = fmt(state.mct0); }
+    var lo = Math.min(state.mct0, state.mct1), hi = Math.max(state.mct0, state.mct1);   /* t1 < t0 is allowed (reversed orientation) */
+    ctl.mctvalSlider.min = lo; ctl.mctvalSlider.max = hi;
+    if (state.mctval < lo || state.mctval > hi) { state.mctval = state.mct0; ctl.mctvalSlider.value = state.mct0; ctl.mctvalVal.value = fmt(state.mct0); }
   }
   function toggleMCurve() {
     state.mCurvePlaying = !state.mCurvePlaying;
@@ -336,7 +337,10 @@
     } else {
       state.mcx = p.r[0]; state.mcy = p.r[1]; state.mcz = p.r[2];
       ctl.mcx.value = p.r[0]; ctl.mcy.value = p.r[1]; ctl.mcz.value = p.r[2];
-      if (p.t) { state.mct0 = p.t[0]; state.mct1 = p.t[1]; state.mctval = p.t[0]; ctl.mct0i.value = fmt(p.t[0]); ctl.mct1i.value = fmt(p.t[1]); updateMCurveRange(); }
+      if (p.t) {
+        state.mct0 = p.t[0]; state.mct1 = p.t[1]; state.mctval = p.t[0]; ctl.mct0i.value = fmt(p.t[0]); ctl.mct1i.value = fmt(p.t[1]); updateMCurveRange();
+        ctl.mctvalSlider.value = state.mctval; ctl.mctvalVal.value = fmt(state.mctval);   /* in range, so updateMCurveRange left the thumb stale */
+      }
     }
     parseManifold();
   }
@@ -351,7 +355,7 @@
       if (!(state.manifoldKind === 'curve' && state.mCurvePlaying && cur.manifold && cur.manifold.kind === 'curve')) return;
       var msp = state.mct1 - state.mct0;
       state.mctval += msp / 360;
-      if (state.mctval > state.mct1) state.mctval = state.mct0;
+      if (msp >= 0 ? state.mctval > state.mct1 : state.mctval < state.mct1) state.mctval = state.mct0;   /* trace in the curve's orientation */
       animSync(ctl.mctvalSlider, ctl.mctvalVal, state.mctval);
       renderManifold(); updateManifoldReadout();
     }

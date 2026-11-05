@@ -18,7 +18,8 @@
 
   /* save the current 3-D view as a captioned PNG (3D image + expression + stats + watermark) */
   function saveImage(viz) {
-    var url = viz.captureImage();
+    /* the Optics labs draw on their own 2-D canvas, not the WebGL one */
+    var url = (window.VF.OptView && window.VF.OptView.isActive()) ? window.VF.OptView.capture() : viz.captureImage();
     var light = document.documentElement.getAttribute('data-theme') === 'light';
     var bg = light ? '#eef1f6' : '#0b0e14', fg = light ? '#1b2330' : '#e2e8f2', sub = light ? '#5f6b82' : '#8b96ab';
     var caption = txt('ov-formula'), subcap = txt('ov-stats');

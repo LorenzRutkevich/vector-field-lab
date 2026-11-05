@@ -146,7 +146,7 @@
       if (kpq.trail.length > 2600) kpq.trail.shift();
       var rn5 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
       if (rn5 > kpq.maxR) kpq.maxR = rn5;
-      if (rn5 > 60) state.kpPlaying = false;          /* escaped far beyond view */
+      if (rn5 > 60) toggleKeplerPlay();               /* escaped far beyond view: pause AND reset the button */
       renderKepler();
     }
   });

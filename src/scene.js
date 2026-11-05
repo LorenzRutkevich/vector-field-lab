@@ -132,6 +132,9 @@
     this.resize();
     animate();
     window.addEventListener('resize', function () { self.resize(); });
+    /* the viewport also changes size without a window resize: the wrapping top
+       bar grows or shrinks when the language switches or tabs are added */
+    if (window.ResizeObserver) new ResizeObserver(function () { self.resize(); }).observe(this.canvas);
   }
 
   Viz.prototype.onFrame = function (cb) { this._frameCbs.push(cb); };

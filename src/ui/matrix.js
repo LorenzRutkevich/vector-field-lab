@@ -57,7 +57,7 @@
     viz.renderMatrix(cur.M, opts);
     if (state.flowOn) viz.renderMatrixFlow(cur.M, state.flowT, { map: VF.Colormaps.get('turbo') });
     else viz.clearFlow();
-    setFormula('A · x &nbsp; (linear vector field) &nbsp;·&nbsp; columns of A = images of x̂, ŷ, ẑ');
+    setFormula('A · x &nbsp; (' + T('linear vector field') + ') &nbsp;·&nbsp; ' + T('columns of A = images of x̂, ŷ, ẑ'));
     setStats('');
   }
 

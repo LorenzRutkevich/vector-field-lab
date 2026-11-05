@@ -337,9 +337,24 @@
      Where ∇f ∥ ∇g on g = c, i.e. the 2-D cross product h = f_x·g_y − f_y·g_x
      changes sign along the traced chains: exactly the ∇f = λ∇g points.  fval,
      gradF, gradG are callbacks (x,y) → value / [∂x, ∂y].  Each candidate gets
-     f, λ = ∇f·∇g/|∇g|², and a max/min tag from its neighbours on the curve. */
-  function lagrangeCandidates(chains, fval, gradF, gradG) {
+     f, λ = ∇f·∇g/|∇g|², and a max/min tag from its neighbours on the curve.
+     Optional gval(x,y) = g − c projects the candidate and its two neighbours
+     back onto the curve (Newton along ∇g): the chain is a polygon whose chords
+     sit off the curve by more than f varies along it near an extremum, which
+     would bias both f and the max/min tag. */
+  function lagrangeCandidates(chains, fval, gradF, gradG, gval) {
     var out = [], ci, i;
+    function onCurve(px, py, tol2) {
+      if (!gval) return [px, py];
+      var qx = px, qy = py, k;
+      for (k = 0; k < 8; k++) {
+        var gv = gval(qx, qy), gq = gradG(qx, qy), gq2 = gq[0] * gq[0] + gq[1] * gq[1];
+        if (!isFinite(gv) || !(gq2 > 1e-18) || gv === 0) break;
+        qx -= gv * gq[0] / gq2; qy -= gv * gq[1] / gq2;
+      }
+      var mx = qx - px, my = qy - py;
+      return (isFinite(qx + qy) && mx * mx + my * my <= tol2) ? [qx, qy] : [px, py];
+    }
     for (ci = 0; ci < chains.length; ci++) {
       var ch = chains[ci].pts;
       if (ch.length < 2) continue;
@@ -353,10 +368,12 @@
         var h0 = H[i], h1 = H[i + 1];
         if (!isFinite(h0) || !isFinite(h1) || (h0 < 0) === (h1 < 0)) continue;
         var t = h0 / (h0 - h1);
-        var x = ch[i][0] + t * (ch[i + 1][0] - ch[i][0]), y = ch[i][1] + t * (ch[i + 1][1] - ch[i][1]);
+        var sx = ch[i + 1][0] - ch[i][0], sy = ch[i + 1][1] - ch[i][1], tol2 = 4 * (sx * sx + sy * sy) + 1e-24;
+        var pc = onCurve(ch[i][0] + t * sx, ch[i][1] + t * sy, tol2), x = pc[0], y = pc[1];
+        var pa = onCurve(ch[i][0], ch[i][1], tol2), pb = onCurve(ch[i + 1][0], ch[i + 1][1], tol2);
         var gf2 = gradF(x, y), gg2 = gradG(x, y), g2 = gg2[0] * gg2[0] + gg2[1] * gg2[1];
         var lam = g2 > 1e-18 ? (gf2[0] * gg2[0] + gf2[1] * gg2[1]) / g2 : NaN;
-        var fc = fval(x, y), fa = fval(ch[i][0], ch[i][1]), fb = fval(ch[i + 1][0], ch[i + 1][1]);
+        var fc = fval(x, y), fa = fval(pa[0], pa[1]), fb = fval(pb[0], pb[1]);
         var kind = (fc >= fa && fc >= fb) ? 'max' : ((fc <= fa && fc <= fb) ? 'min' : '');
         out.push({ x: x, y: y, f: fc, lam: lam, kind: kind });
       }

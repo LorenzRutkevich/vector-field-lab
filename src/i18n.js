@@ -28,7 +28,7 @@
     'Reset view': 'Ansicht zurücksetzen', 'Help': 'Hilfe', '⤓ Save': '⤓ Speichern',
     'save this view as a PNG image': 'diese Ansicht als PNG-Bild speichern',
     'toggle light / dark': 'hell / dunkel umschalten', 'reset camera (R)': 'Kamera zurücksetzen (R)',
-    'self-tests': 'Selbsttests',
+    'self-tests': 'Selbsttests', 'Vector Field Lab: quick guide': 'Vector Field Lab: Kurzanleitung',
 
     /* HUD hints */
     'drag&nbsp;·&nbsp;orbit&nbsp;&nbsp;|&nbsp;&nbsp;right-drag&nbsp;·&nbsp;pan&nbsp;&nbsp;|&nbsp;&nbsp;wheel&nbsp;·&nbsp;zoom':
@@ -293,7 +293,7 @@
       'Separation der Variablen, live: das Anfangsprofil u₀(x) wird EINMAL auf die Sinus-Moden von [0, L] projiziert, und jede Mode entwickelt sich dann exakt: Welle, Wärme oder freie Schrödinger. Gleiche Moden, drei verschiedene Physiken.',
     'Small oscillations (kleine Schwingungen): N masses and springs, written as M·ü = −K·u. The normal modes are the eigenvectors of (K − ω²M)φ = 0: each one oscillates at a single frequency, and every motion is a superposition of them.':
       'Kleine Schwingungen: N Massen und Federn, geschrieben als M·ü = −K·u. Die Normalmoden sind die Eigenvektoren von (K − ω²M)φ = 0: jede schwingt mit einer einzigen Frequenz, und jede Bewegung ist eine Überlagerung von ihnen.',
-    'Scattering & cross-section (Streuung & Wirkungsquerschnitt): a parallel beam with impact parameter b hits a central potential V(r). The deflection function Θ(b) is computed from the exact classical scattering integral; its Jacobian gives the differential cross-section dσ/dΩ.':
+    'Scattering & cross-section: a parallel beam with impact parameter b hits a central potential V(r). The deflection function Θ(b) is computed from the exact classical scattering integral; its Jacobian gives the differential cross-section dσ/dΩ.':
       'Streuung & Wirkungsquerschnitt: ein paralleles Bündel mit Stoßparameter b trifft ein Zentralpotential V(r). Die Ablenkfunktion Θ(b) folgt aus dem exakten klassischen Streuintegral; ihre Jacobi-Determinante liefert den differentiellen Wirkungsquerschnitt dσ/dΩ.',
 
     /* common readout section labels */
@@ -445,6 +445,15 @@
     'Twin paradox': 'Zwillingsparadoxon', 'Worldlines': 'Weltlinien', 'Events': 'Ereignisse',
     '0 = lab frame': '0 = Laborsystem', 'Reference-frame velocity  β': 'Bezugssystem-Geschwindigkeit  β',
     'clock': 'Uhr', 'home': 'zuhause', 'traveller': 'Reisender',
+    'Moving-frame axes  ct′, x′': 'Achsen des bewegten Systems  ct′, x′',
+    'Light cone (45° lines)': 'Lichtkegel (45°-Linien)',
+    'Causal shading (future / past)': 'Kausale Schattierung (Zukunft / Vergangenheit)',
+    'Calibration hyperbolae  s² = ±k²': 'Eichhyperbeln  s² = ±k²',
+    'Lines of simultaneity  ct′ = const': 'Gleichzeitigkeitslinien  ct′ = const',
+    'Lab coordinate grid': 'Koordinatengitter des Laborsystems',
+    'Direction field (arrows)': 'Richtungsfeld (Pfeile)',
+    'Energy contours (conservative)': 'Energie-Höhenlinien (konservativ)',
+    'Sample trajectories': 'Beispiel-Bahnkurven', 'Fixed points': 'Fixpunkte',
     'Defective (Jordan)': 'Defektiv (Jordan)', 'Nilpotent': 'Nilpotent', 'Symmetric': 'Symmetrisch',
     'Spiral (complex λ)': 'Spirale (komplexes λ)', 'Rotation generator Kz': 'Rotationsgenerator Kz',
     'Rotation 60° about (1,1,1)': 'Rotation 60° um (1,1,1)',
@@ -585,6 +594,14 @@
       'Jeder Sinusfaktor trägt −n² unter ∂² bei: zweimaliges Ableiten reproduziert DIESELBE Funktion, skaliert mit −k². Das sind die stehenden Wellen / Teilchen-im-Kasten-Moden.',
     'The exponential of a negative quadratic decays in every direction: the standard model of a localized bump.':
       'Die Exponentialfunktion eines negativen Quadrats fällt in jede Richtung ab: das Standardmodell eines lokalisierten Berges.',
+    'The exponential of a negative quadratic decays in every direction: the standard model of a localized potential well.':
+      'Die Exponentialfunktion eines negativen Quadrats fällt in jede Richtung ab: das Standardmodell einer lokalisierten Potentialmulde.',
+    'Operator → ∇f: arrows point toward the peak. Or drop a body in the FORCE reading: f acts as potential energy (F = −∇f), and E = ½m|v|² + f stays constant.':
+      'Operator → ∇f: die Pfeile zeigen zum Gipfel. Oder lass einen Körper in der KRAFT-Deutung fallen: f wirkt als potentielle Energie (F = −∇f), und E = ½m|v|² + f bleibt konstant.',
+    'Operator → ∇f: arrows point away from the well. Or drop a body in the FORCE reading: f acts as potential energy (F = −∇f), and E = ½m|v|² + f stays constant.':
+      'Operator → ∇f: die Pfeile zeigen von der Mulde weg. Oder lass einen Körper in der KRAFT-Deutung fallen: f wirkt als potentielle Energie (F = −∇f), und E = ½m|v|² + f bleibt konstant.',
+    'Drop bodies at different places: every one spins with ω = ½∇×F = Ω/2, the same rate everywhere, the signature of uniform vorticity.':
+      'Lass Körper an verschiedenen Stellen fallen: jeder dreht sich mit ω = ½∇×F = Ω/2, überall gleich schnell, das Kennzeichen homogener Wirbelstärke.',
 
     /* misc */
     'vectors:': 'Vektoren:',
@@ -780,7 +797,173 @@
     'hue = arg f · dark = zeros · bright = poles · bands double |f|':
       'Farbton = arg f · dunkel = Nullstellen · hell = Pole · Bänder verdoppeln |f|',
     'the image of the input grid under w = f(z), orthogonal wherever f is conformal':
-      'das Bild des Eingangsgitters unter w = f(z), rechtwinklig, wo f konform ist'
+      'das Bild des Eingangsgitters unter w = f(z), rechtwinklig, wo f konform ist',
+
+    /* preset descriptions: Fields (vector) */
+    'Constant field. ∇·F = 0 and ∇×F = 0 everywhere.': 'Konstantes Feld. ∇·F = 0 und ∇×F = 0 überall.',
+    'Points outward from the origin. ∇·F = 3 (a source), ∇×F = 0.': 'Zeigt vom Ursprung nach außen. ∇·F = 3 (eine Quelle), ∇×F = 0.',
+    'Points inward. ∇·F = −3 (a sink), ∇×F = 0.': 'Zeigt nach innen. ∇·F = −3 (eine Senke), ∇×F = 0.',
+    'Solid-body rotation about the z-axis. ∇×F = (0,0,2), ∇·F = 0.': 'Starrkörperrotation um die z-Achse. ∇×F = (0,0,2), ∇·F = 0.',
+    'Shear flow. ∇·F = 0 but ∇×F = (0,0,−1): shear carries vorticity.': 'Scherströmung. ∇·F = 0, aber ∇×F = (0,0,−1): Scherung trägt Wirbelstärke.',
+    'Hyperbolic stagnation point. ∇·F = 0, ∇×F = 0.': 'Hyperbolischer Staupunkt. ∇·F = 0, ∇×F = 0.',
+    '1/ρ vortex. ∇×F = 0 away from the axis, yet it circulates: the classic “curl-free vortex”.':
+      '1/ρ-Wirbel. ∇×F = 0 abseits der Achse, und trotzdem zirkuliert es: der klassische „rotationsfreie Wirbel“.',
+    'Inverse-square field. ∇·F = 0 away from the origin (the source sits at r = 0).':
+      'Feld mit 1/r²-Abfall. ∇·F = 0 abseits des Ursprungs (die Quelle sitzt bei r = 0).',
+    'Beltrami field: ∇×F = F. Divergence-free with chaotic streamlines. Turn on streamlines!':
+      'Beltrami-Feld: ∇×F = F. Divergenzfrei mit chaotischen Stromlinien. Schalte die Stromlinien ein!',
+    'F = ∇(x²+y²+z²). Curl-free (conservative). Compare with “Radial source”.':
+      'F = ∇(x²+y²+z²). Rotationsfrei (konservativ). Vergleiche mit „Radiale Quelle“.',
+    'Rotation plus drift along z. ∇×F = (0,0,2), ∇·F = 0.': 'Rotation plus Drift entlang z. ∇×F = (0,0,2), ∇·F = 0.',
+    'Rigid rotation masked to the disk ρ<2 by a comparison (1 inside, 0 outside): the field vanishes beyond radius 2.':
+      'Starre Rotation, per Vergleich auf die Scheibe ρ<2 beschränkt (1 innen, 0 außen): jenseits von Radius 2 verschwindet das Feld.',
+    'Time-dependent. Press ▶ Play (or drag t) to watch it move.': 'Zeitabhängig. Drücke ▶ Abspielen (oder ziehe t), um es in Bewegung zu sehen.',
+
+    /* preset descriptions: Fields (scalar) */
+    'Localized peak. ∇f points toward the center; ∇²f reveals a negative core and positive shell.':
+      'Lokalisierter Gipfel. ∇f zeigt zur Mitte; ∇²f offenbart einen negativen Kern und eine positive Schale.',
+    'Bowl potential. ∇f = (2x,2y,2z); ∇²f = 6 (constant).': 'Schüsselpotential. ∇f = (2x,2y,2z); ∇²f = 6 (konstant).',
+    'Harmonic in 2D: ∇²f = 0. A saddle surface.': 'Harmonisch in 2D: ∇²f = 0. Eine Sattelfläche.',
+    '1/r potential. ∇²f = 0 away from the origin (Laplace’s equation); ∇f = −Coulomb field.':
+      '1/r-Potential. ∇²f = 0 abseits des Ursprungs (Laplace-Gleichung); ∇f = −Coulombfeld.',
+    'Eigenfunction of the Laplacian: ∇²f = −f.': 'Eigenfunktion des Laplace-Operators: ∇²f = −f.',
+    'Solid harmonic (∝ Y₂₀). Harmonic: ∇²f = 0.': 'Räumliche Kugelfunktion (∝ Y₂₀). Harmonisch: ∇²f = 0.',
+    'Damped radial ripple, nice for slice and iso views.': 'Gedämpfte radiale Welle, schön in Schnitt- und Iso-Ansicht.',
+    'Separable wave. ∇²f = −2 f.': 'Separable Welle. ∇²f = −2 f.',
+    'Potential of a point dipole. Harmonic away from the origin.': 'Potential eines Punktdipols. Harmonisch abseits des Ursprungs.',
+    'Characteristic function of the ball r<2: 1 inside, 0 outside. A comparison used as a set. Try the isosurface / slice views.':
+      'Indikatorfunktion der Kugel r<2: 1 innen, 0 außen. Ein Vergleich als Menge. Probiere die Isoflächen- / Schnitt-Ansicht.',
+    'Chained comparison 1 < r² < 4: the region between two spheres (1 in the shell, 0 elsewhere).':
+      'Verketteter Vergleich 1 < r² < 4: das Gebiet zwischen zwei Kugeln (1 in der Schale, sonst 0).',
+    'Time-dependent standing wave. Press ▶ Play.': 'Zeitabhängige stehende Welle. Drücke ▶ Abspielen.',
+
+    /* preset descriptions: Matrix */
+    'Does nothing. Every vector is an eigenvector (λ = 1).': 'Tut nichts. Jeder Vektor ist Eigenvektor (λ = 1).',
+    'Stretch x, squeeze y. det = 1 (volume preserved). Eigenvectors are the axes.':
+      'Streckt x, staucht y. det = 1 (volumenerhaltend). Die Eigenvektoren sind die Achsen.',
+    'Orthogonal, det = 1. Complex eigenvalues e^±iθ; real eigenvector is the z-axis.':
+      'Orthogonal, det = 1. Komplexe Eigenwerte e^±iθ; der reelle Eigenvektor ist die z-Achse.',
+    'Shear. det = 1; λ = 1 three times, but the eigenspace is only the x–z plane (2-D): defective, so no basis of eigenvectors exists.':
+      'Scherung. det = 1; λ = 1 dreifach, aber der Eigenraum ist nur die x-z-Ebene (2-D): defektiv, es gibt also keine Basis aus Eigenvektoren.',
+    'Mirror through the xy-plane. det = −1 (improper). Eigenvalues 1, 1, −1.':
+      'Spiegelung an der xy-Ebene. det = −1 (uneigentlich). Eigenwerte 1, 1, −1.',
+    'Flattens onto the xy-plane. Rank 2, det = 0. Eigenvalues 1, 1, 0.': 'Drückt alles auf die xy-Ebene. Rang 2, det = 0. Eigenwerte 1, 1, 0.',
+    'Skew-symmetric. exp(θ·Kz) is rotation by θ about z. Try the exp(tA) flow!':
+      'Schiefsymmetrisch. exp(θ·Kz) ist die Drehung um θ um z. Probiere den exp(tA)-Fluss!',
+    'Symmetric ⇒ real eigenvalues and orthogonal eigenvectors.': 'Symmetrisch ⇒ reelle Eigenwerte und orthogonale Eigenvektoren.',
+    'Complex eigenvalues ⇒ the exp(tA) flow spirals outward while decaying along z.':
+      'Komplexe Eigenwerte ⇒ der exp(tA)-Fluss spiralt nach außen und klingt dabei entlang z ab.',
+    'Repeated eigenvalue 2 with only one eigenvector: not diagonalizable.': 'Doppelter Eigenwert 2 mit nur einem Eigenvektor: nicht diagonalisierbar.',
+    'N³ = 0. exp(N) = I + N + N²/2 terminates exactly.': 'N³ = 0. exp(N) = I + N + N²/2 bricht exakt ab.',
+    'A general rotation. Its eigenvector (λ = 1) is the axis (1,1,1).': 'Eine allgemeine Drehung. Ihr Eigenvektor (λ = 1) ist die Achse (1,1,1).',
+
+    /* preset descriptions: Fourier */
+    'Odd square wave. Only odd sine terms bₙ = 4/(nπ); the partial sums overshoot the jump by ~9 %: the Gibbs phenomenon (drag N).':
+      'Ungerade Rechteckwelle. Nur ungerade Sinusterme bₙ = 4/(nπ); die Partialsummen überschwingen den Sprung um ~9 %: das Gibbs-Phänomen (N ziehen).',
+    'f(x) = x on (−π, π). bₙ = 2(−1)^{n+1}/n; slow 1/n decay and a jump at ±π.':
+      'f(x) = x auf (−π, π). bₙ = 2(−1)^{n+1}/n; langsamer 1/n-Abfall und ein Sprung bei ±π.',
+    'Continuous triangle wave. Coefficients fall off like 1/n²: fast, smooth convergence (no Gibbs).':
+      'Stetige Dreieckwelle. Die Koeffizienten fallen wie 1/n²: schnelle, glatte Konvergenz (kein Gibbs).',
+    '|sin x| (a rectified sine). Even function → cosine series only.': '|sin x| (ein gleichgerichteter Sinus). Gerade Funktion → reine Kosinusreihe.',
+    'A narrow pulse: many harmonics are needed, and its spectrum is broad, the series version of Δx·Δk.':
+      'Ein schmaler Puls: Er braucht viele Harmonische, sein Spektrum ist breit, die Reihen-Version von Δx·Δk.',
+    'A Gaussian transforms to a Gaussian. Narrow it in x and its transform widens in k: Δx·Δk is bounded below.':
+      'Eine Gauß-Funktion transformiert in eine Gauß-Funktion. Schmaler in x heißt breiter in k: Δx·Δk ist nach unten beschränkt.',
+    'A wider Gaussian → a narrower spectrum. Compare Δx·Δk with the narrow one.': 'Eine breitere Gauß-Funktion → ein schmaleres Spektrum. Vergleiche Δx·Δk mit der schmalen.',
+    'A box in x transforms to a sinc in k (sin k / k): the diffraction pattern of a single slit.':
+      'Ein Rechteck in x transformiert in eine sinc-Funktion in k (sin k / k): das Beugungsbild eines Einzelspalts.',
+
+    /* scenario descriptions: Minkowski */
+    'A and B happen at the same lab time (ct = 0) but NOT in the moving frame. Read their differing ct′. Simultaneity is relative.':
+      'A und B finden zur selben Laborzeit (ct = 0) statt, aber NICHT im bewegten System. Lies ihre verschiedenen ct′ ab. Gleichzeitigkeit ist relativ.',
+    'The moving clock runs slow: one tick of its proper time (where ct′ crosses the hyperbola (ct)²−x²=1) sits higher up the lab ct axis.':
+      'Die bewegte Uhr geht langsamer: Ein Tick ihrer Eigenzeit (wo ct′ die Hyperbel (ct)²−x²=1 schneidet) liegt höher auf der ct-Achse des Labors.',
+    'A rod at rest in the lab (two vertical worldlines) is shorter in the moving frame. Compare its width along x with its width along x′ (a simultaneity line).':
+      'Ein im Labor ruhender Stab (zwei senkrechte Weltlinien) ist im bewegten System kürzer. Vergleiche seine Breite entlang x mit der entlang x′ (einer Gleichzeitigkeitslinie).',
+    'Light (45°) is the same in every frame. Future/past (timelike) are reachable; the event at (3, 1) is spacelike: causally unreachable “elsewhere”.':
+      'Licht (45°) ist in jedem System gleich. Zukunft/Vergangenheit (zeitartig) sind erreichbar; das Ereignis bei (3, 1) ist raumartig: kausal unerreichbares „Anderswo“.',
+    'Boost β = 0.5, then a particle doing 0.5 in THAT frame moves at (0.5+0.5)/(1+0.25) = 0.8 in the lab: never past 1. Velocities don’t add; rapidities do.':
+      'Boost β = 0.5, dann bewegt sich ein Teilchen mit 0.5 in DIESEM System mit (0.5+0.5)/(1+0.25) = 0.8 im Labor: nie über 1. Geschwindigkeiten addieren sich nicht; Rapiditäten schon.',
+    'The stay-at-home twin runs straight up the ct axis; the traveller’s bent worldline (turnaround at ct = 5) is LONGER on paper yet SHORTER in proper time: she comes back younger.':
+      'Der daheimgebliebene Zwilling läuft gerade die ct-Achse hinauf; die geknickte Weltlinie der Reisenden (Umkehr bei ct = 5) ist auf dem Papier LÄNGER, in Eigenzeit aber KÜRZER: Sie kehrt jünger zurück.',
+
+    /* preset descriptions: Phase */
+    'Simple oscillator ẍ = −x. Closed ellipses around a centre: energy is conserved.':
+      'Einfacher Oszillator ẍ = −x. Geschlossene Ellipsen um ein Zentrum: Die Energie bleibt erhalten.',
+    'ẍ = −sin x. Centres (swinging) inside the separatrix; above it the pendulum goes over the top (rotation). Saddles at (±π, 0).':
+      'ẍ = −sin x. Zentren (Schwingen) innerhalb der Separatrix; oberhalb überschlägt sich das Pendel (Rotation). Sättel bei (±π, 0).',
+    'Add friction −0.3v: the centres become stable spirals; every orbit winds down to rest.':
+      'Reibung −0.3v hinzu: Die Zentren werden zu stabilen Spiralen; jede Bahn windet sich zur Ruhe.',
+    'Damped + periodic forcing. Press ▶: the field breathes with t and the motion can become chaotic.':
+      'Gedämpft + periodisch angetrieben. Drücke ▶: Das Feld atmet mit t, und die Bewegung kann chaotisch werden.',
+    'ẍ = x − x³ (Duffing). Two centres at x = ±1 and a saddle at 0: the figure-eight separatrix.':
+      'ẍ = x − x³ (Duffing). Zwei Zentren bei x = ±1 und ein Sattel bei 0: die achtförmige Separatrix.',
+    'A self-sustaining oscillator: every trajectory spirals onto one limit cycle.':
+      'Ein selbsterregter Oszillator: Jede Bahnkurve spiralt auf einen einzigen Grenzzyklus.',
+    'Purely quartic well ẍ = −x³: nonlinear, amplitude-dependent period.': 'Rein quartischer Topf ẍ = −x³: nichtlinear, amplitudenabhängige Periode.',
+    'ẍ = −x − 0.35 v: a stable spiral (under-damped decay to the origin).': 'ẍ = −x − 0.35 v: eine stabile Spirale (unterdämpftes Abklingen zum Ursprung).',
+
+    /* previously hard-coded strings */
+    /* Functions: readout, stats */
+    'curves': 'Kurven', 'surfaces': 'Flächen', '(finite-diff derivs)': '(Ableitungen per finiten Differenzen)',
+    'Gradient ∇f': 'Gradient ∇f', 'exact': 'exakt', 'finite-diff': 'finite Differenzen',
+    'Jacobian J = ∇fᵀ': 'Jacobi-Matrix J = ∇fᵀ', 'Hessian H': 'Hesse-Matrix H',
+    'Taylor polynomial': 'Taylorpolynom', 'degree': 'Grad',
+    'Exact Taylor needs elementary functions; ∇f and H above use finite differences.':
+      'Die exakte Taylorentwicklung braucht elementare Funktionen; ∇f und H oben werden mit finiten Differenzen berechnet.',
+    '2nd-order form:': 'Form 2. Ordnung:', '∇f, H above': '∇f, H oben', 'Surface drawn to degree': 'Fläche gezeichnet bis Grad',
+    'Jacobian J = ∂Fᵢ/∂xⱼ': 'Jacobi-Matrix J = ∂Fᵢ/∂xⱼ',
+    '∇×F (antisymmetric part of J)': '∇×F (antisymmetrischer Teil von J)',
+    'Here J is a genuine matrix: its trace is the divergence and its antisymmetric part is the curl. (For a scalar f, J is just ∇fᵀ.)':
+      'Hier ist J eine echte Matrix: Ihre Spur ist die Divergenz, ihr antisymmetrischer Teil die Rotation. (Für ein skalares f ist J nur ∇fᵀ.)',
+    /* Manifolds: readout, stats */
+    'parametric surface': 'Parameterfläche', 'area': 'Flächeninhalt', 'level set': 'Niveaumenge',
+    'triangles': 'Dreiecke', 'critical point(s)': 'kritische(r) Punkt(e)', 'curve (1-manifold)': 'Kurve (1-Mannigfaltigkeit)',
+    'Tangent vectors': 'Tangentialvektoren', '(finite-diff)': '(finite Differenzen)', 'Unit normal n': 'Einheitsnormale n',
+    'First fundamental form': 'Erste Fundamentalform', 'Second fundamental form': 'Zweite Fundamentalform',
+    'Gaussian K': 'Gauß-Krümmung K', 'mean H': 'mittlere Krümmung H', 'principal κ₁, κ₂': 'Hauptkrümmungen κ₁, κ₂',
+    'Point is': 'Der Punkt ist',
+    'elliptic (K > 0, bowl-like)': 'elliptisch (K > 0, schüsselförmig)',
+    'hyperbolic (K < 0, saddle-like)': 'hyperbolisch (K < 0, sattelförmig)',
+    'parabolic (K = 0, one curvature)': 'parabolisch (K = 0, eine Krümmung)', 'planar': 'eben (Flachpunkt)',
+    'Global: Gauss–Bonnet': 'Global: Gauß–Bonnet',
+    'χ is meaningful only for a <i>closed</i> surface fully covered by (u,v): sphere → 2, torus → 0.':
+      'χ ist nur für eine <i>geschlossene</i>, von (u,v) vollständig überdeckte Fläche aussagekräftig: Sphäre → 2, Torus → 0.',
+    'At P': 'In P', 'on the surface': 'auf der Fläche', 'unit normal ∇g / |∇g|': 'Einheitsnormale ∇g / |∇g|',
+    'critical points of g': 'kritische Punkte von g',
+    'looks like a <b>regular value</b> (∇g ≠ 0 on g = c) → the level set is a smooth 2-submanifold. <i>(Regular value theorem.)</i>':
+      'ist offenbar ein <b>regulärer Wert</b> (∇g ≠ 0 auf g = c) → die Niveaumenge ist eine glatte 2-Untermannigfaltigkeit. <i>(Satz vom regulären Wert.)</i>',
+    '<b>Critical value:</b> ∇g = 0 somewhere on g = c, so the level set can be <b>singular</b> (e.g. the cone tip), not a smooth manifold there.':
+      '<b>Kritischer Wert:</b> ∇g = 0 irgendwo auf g = c, daher kann die Niveaumenge dort <b>singulär</b> sein (z. B. die Kegelspitze) und keine glatte Mannigfaltigkeit.',
+    'arc length': 'Bogenlänge', 'At t': 'Bei t',
+    'velocity r′ (tangent) &nbsp; speed': 'Geschwindigkeit r′ (Tangente) &nbsp; Betrag',
+    'curvature κ': 'Krümmung κ', 'torsion τ': 'Torsion τ', 'Frenet frame': 'Frenet-Bein',
+    'T tangent (red), N normal (green), B binormal (blue). κ bends the curve; τ twists it out of the osculating plane.':
+      'T Tangente (rot), N Normale (grün), B Binormale (blau). κ krümmt die Kurve; τ windet sie aus der Schmiegebene heraus.',
+    /* Fourier: formula, stats, readout */
+    'Fourier series': 'Fourierreihe', 'Fourier transform': 'Fouriertransformation',
+    'period': 'Periode', 'terms': 'Terme', 'First coefficients': 'Erste Koeffizienten',
+    'The bar chart is the amplitude spectrum √(aₙ²+bₙ²). Near a jump the overshoot never dies: Gibbs.':
+      'Das Balkendiagramm ist das Amplitudenspektrum √(aₙ²+bₙ²). An einer Sprungstelle verschwindet das Überschwingen nie: Gibbs.',
+    'A signal cannot be sharp in both x and k at once. Narrow it here and it must spread there. For a Gaussian the product is minimal (½), which is the seed of the Heisenberg uncertainty relation Δx·Δp ≥ ℏ/2.':
+      'Ein Signal kann nicht zugleich in x und in k scharf sein. Engt man es hier ein, muss es dort breiter werden. Für eine Gauß-Funktion ist das Produkt minimal (½): der Keim der Heisenbergschen Unschärferelation Δx·Δp ≥ ℏ/2.',
+    'The spectrum has not decayed by k = ±12: sharp edges put power into arbitrarily high k, so the true Δk (and with it Δx·Δk) is <b>unbounded</b>; the number above is limited by the plot window.':
+      'Das Spektrum ist bei k = ±12 noch nicht abgeklungen: Scharfe Kanten tragen Leistung in beliebig hohe k, daher ist das wahre Δk (und damit Δx·Δk) <b>unbeschränkt</b>; die Zahl oben ist nur durch das Plotfenster begrenzt.',
+    /* Matrix: formula */
+    'linear vector field': 'lineares Vektorfeld', 'columns of A = images of x̂, ŷ, ẑ': 'Spalten von A = Bilder von x̂, ŷ, ẑ',
+    /* Minkowski: readout, stats, lists */
+    '1+1 spacetime': '1+1-Raumzeit', 'worldline(s)': 'Weltlinie(n)', 'event(s)': 'Ereignis(se)',
+    'rapidity φ': 'Rapidität φ', 'acting on': 'wirkt auf',
+    'A boost is a <b>hyperbolic rotation</b>: the same exp-of-a-generator as the Matrix lab’s R = exp(θK), but K is symmetric and cos/sin become cosh/sinh. It keeps <b>s² = (ct)² − x²</b> fixed (det Λ = 1). Rapidities <b>add</b>, so velocities compose through tanh.':
+      'Ein Boost ist eine <b>hyperbolische Drehung</b>: dasselbe Exponential eines Generators wie R = exp(θK) im Matrix-Labor, nur ist K symmetrisch und aus cos/sin werden cosh/sinh. Er lässt <b>s² = (ct)² − x²</b> invariant (det Λ = 1). Rapiditäten <b>addieren</b> sich, daher setzen sich Geschwindigkeiten über tanh zusammen.',
+    'timelike (s² > 0)': 'zeitartig (s² > 0)', 'spacelike (s² < 0)': 'raumartig (s² < 0)', 'lightlike (s² = 0)': 'lichtartig (s² = 0)',
+    'A constant-velocity particle through the origin. β_p = 0 is at rest (vertical); |β_p| → 1 approaches a light ray (45°).':
+      'Ein Teilchen mit konstanter Geschwindigkeit durch den Ursprung. β_p = 0 ruht (senkrecht); |β_p| → 1 nähert sich einem Lichtstrahl (45°).',
+    'A point (x, ct) in spacetime. Each row shows its moving-frame coordinates (x′, ct′) and the invariant interval s² (hover for the causal type).':
+      'Ein Punkt (x, ct) der Raumzeit. Jede Zeile zeigt seine Koordinaten im bewegten System (x′, ct′) und das invariante Intervall s² (Maus darüber für den kausalen Typ).',
+    /* Phase, Quantum: formula, stats */
+    'Phase space': 'Phasenraum', '(x, v) plane': '(x, v)-Ebene', 'fixed point(s)': 'Fixpunkt(e)', '(driven)': '(angetrieben)',
+    'of the lowest': 'der niedrigsten', 'states': 'Zustände', 'Superposition': 'Superposition', 'Wave packet': 'Wellenpaket'
   };
 
   function t(s) {
@@ -818,7 +1001,7 @@
     '<code>F = −∇f</code> (f als potentielle Energie) und die Auswertung zeigt, dass <code>E = ½m|v|² + f</code> konstant bleibt.</li>',
     '</ul>',
     '<p>Hängt das Feld von <code>t</code> ab, ist die Uhr der Körper an die Feld-Uhr gekoppelt. Körper, die den 3-fachen Bereich verlassen, verblassen und stoppen.</p>',
-    '<p><b>Feld-Designer:</b> wähle eine Eigenschaft und drücke <b>🎲 Erzeugen</b>; die App konstruiert ein zufälliges Feld, für das die Eigenschaft ',
+    '<p><b>Feld-Designer:</b> wähle eine Eigenschaft und drücke <b>Feld erzeugen</b>; die App konstruiert ein zufälliges Feld, für das die Eigenschaft ',
     '<i>als mathematische Identität</i> gilt (aus einem Potential konstruiert, nicht geprüft). Konservativ: <code>F = ∇φ</code> (∇×F ≡ 0); ',
     'quellenfrei: <code>F = ∇×A</code> (∇·F ≡ 0); Laplace-Feld aus harmonischem Potential (beides zugleich); gleichmäßige Quelle/Wirbelstärke ',
     'mit vorgegebenem konstantem ∇·F bzw. ∇×F; und der eingeschlossene Wirbel aus einer Stromfunktion ψ. Für Skalarfelder: harmonische Funktionen, ',
@@ -985,18 +1168,27 @@
     '<li><b>Komplex</b>: <b>Domain Colouring</b> und Gitterbilder komplexer Abbildungen, mit numerischem ',
     '<b>Cauchy-Riemann</b>-Test für Konformität.</li>',
     '</ul>',
-    '<h3>Design</h3>',
-    '<p>Wechsle hell / dunkel mit <code>☀</code> / <code>☾</code> (oben). <code>⤓ Speichern</code> lädt die aktuelle 3-D-Ansicht als hochauflösendes ',
+    '<h3>Darstellung, Sprache &amp; Speichern</h3>',
+    '<p>Wechsle hell / dunkel mit <code>☀</code> / <code>☾</code> (oben). <code>⤓ Speichern</code> lädt die aktuelle Ansicht als hochauflösendes ',
     '<b>PNG</b> herunter, beschriftet mit dem Ausdruck. Sprache <b>Deutsch / English</b> über den Knopf oben; die Wahl wird gespeichert.</p>',
     '<h3>Eigene Punkte</h3>',
     '<p>Das Panel <b>Eigene Punkte</b> (unten) setzt farbige Marker an genauen Koordinaten. Punkte <b>bleiben über alle Reiter erhalten</b>; ',
-    'ein Klick auf das <b>Farbfeld</b> eines Punktes ändert seine Farbe.</p>',
+    'ein Klick auf das <b>Farbfeld</b> eines Punktes ändert seine Farbe; Punkte lassen sich einzeln oder alle auf einmal löschen.</p>',
+    '<h3>Mehrere Funktionen zeichnen</h3>',
+    '<p>Im Reiter <b>Funktionen</b> (Typen <code>f(x)</code> und <code>f(x,y)</code>) legt <b>+ Funktion hinzufügen</b> weitere Graphen in dieselbe ',
+    'Ansicht, jeder in eigener Farbe und mit gemeinsamer Höhenskala zum Vergleich. Die erste (primäre) Funktion behält die volle ',
+    'Taylor- / Gradienten- / Hesse-Analyse.</p>',
     '<h3>Steuerung</h3>',
     '<p>Links-ziehen drehen · rechts-ziehen (oder Shift+ziehen) verschieben · Rad zoomen · <b>Leertaste</b> abspielen · <b>R</b> Ansicht zurücksetzen.</p>',
     '<p>Jedes Wertefeld eines Reglers ist <b>editierbar</b>. Anklicken und eine exakte Zahl (dann Enter) tippen. Zahlenfelder akzeptieren auch ',
     '<b>konstante Ausdrücke</b>: <code>pi</code>, <code>2pi</code>, <code>pi/4</code>, <code>sqrt(2)</code>, <code>1/3</code>.</p>'
   ].join('');
 
-  VF.I18n = { t: t, getLang: getLang, setLang: setLang, helpDE: helpDE };
+  /* later modules (the Optics labs) bring their own German strings and help
+     sections; they merge in here instead of growing this file */
+  function extend(dict) { for (var k in dict) if (dict.hasOwnProperty(k)) DE[k] = dict[k]; }
+  function addHelpDE(html) { HELP_DE += html; }
+
+  VF.I18n = { t: t, getLang: getLang, setLang: setLang, helpDE: helpDE, extend: extend, addHelpDE: addHelpDE };
 
 })(window.VF = window.VF || {});

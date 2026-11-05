@@ -40,6 +40,19 @@
             <button id="tab-waves" class="tab">Waves</button>
           </div>
         </div>
+        <div class="tab-group optics">
+          <span class="tab-group-label" id="grp-optics">Optics</span>
+          <div class="tabs">
+            <button id="tab-refraction" class="tab">Refraction</button>
+            <button id="tab-polar" class="tab">Polarization</button>
+            <button id="tab-rays" class="tab">Rays</button>
+            <button id="tab-diffraction" class="tab">Diffraction</button>
+            <button id="tab-interfer" class="tab">Interference</button>
+            <button id="tab-abbe" class="tab">Fourier optics</button>
+            <button id="tab-dispersion" class="tab">Dispersion</button>
+            <button id="tab-photons" class="tab">Light quanta</button>
+          </div>
+        </div>
       </nav>
       <div class="actions">
         <span id="diag-badge" class="diag" title="self-tests">…</span>
@@ -72,6 +85,14 @@
         <div id="panel-chaos" style="display:none"></div>
         <div id="panel-seq" style="display:none"></div>
         <div id="panel-cplx" style="display:none"></div>
+        <div id="panel-refraction" style="display:none"></div>
+        <div id="panel-polar" style="display:none"></div>
+        <div id="panel-rays" style="display:none"></div>
+        <div id="panel-diffraction" style="display:none"></div>
+        <div id="panel-interfer" style="display:none"></div>
+        <div id="panel-abbe" style="display:none"></div>
+        <div id="panel-dispersion" style="display:none"></div>
+        <div id="panel-photons" style="display:none"></div>
         <div id="panel-points"></div>
       </aside>
 
@@ -131,7 +152,7 @@
       </ul>
       <p>If the field animates in <code>t</code>, the bodies' clock locks to the field clock: one shared time. Bodies that leave
          3× the domain fade out and stop.</p>
-      <p><b>Field designer:</b> pick a property and hit <b> Generate</b>; the app constructs a random field for which the
+      <p><b>Field designer:</b> pick a property and hit <b>Generate a field</b>; the app constructs a random field for which the
          property holds <i>as a mathematical identity</i>, and shows the construction. Conservative fields come as
          <code>F = ∇φ</code> (so <code>∇×F ≡ 0</code> because curl∘grad ≡ 0), incompressible ones as <code>F = ∇×A</code>
          (div∘curl ≡ 0), Laplace fields from a <i>harmonic</i> potential (both at once), uniform source / vorticity fields carry a
@@ -177,7 +198,9 @@
         <li><code>∇·F</code> divergence: scalar source/sink density.</li>
         <li><code>∇×F</code> curl: local rotation axis &amp; strength.</li>
         <li><code>∇²</code> Laplacian: of a scalar or (component-wise) a vector.</li>
+        <li><code>|F|</code> magnitude: the length of the vector at each point.</li>
       </ul>
+      <p class="muted small">The derivatives are computed by central finite differences, so they work for any formula.</p>
 
       <h3>Matrix Lab</h3>
       <p>A 3×3 matrix <code>A</code> acts on space. See the deformed unit cube, the images of the basis vectors
@@ -201,7 +224,7 @@
          Try the preset <code>xy/‖(x,y)‖ at 0</code> with P at the origin: all partial derivatives exist, yet the remainder
          sticks at ½ along the diagonal: partials existing does <em>not</em> imply differentiability. For a vector map the
          total derivative is the Jacobian, and the same remainder test applies to <code>F</code>.</p>
-      <p><b>Constraints &amp; constrained extrema (Extrema unter Nebenbedingungen).</b> Each row of the constraint list is one
+      <p><b>Constraints &amp; constrained extrema.</b> Each row of the constraint list is one
          relation; several rows hold simultaneously (AND). An <b>inequality</b> like <code>x^2+y^2 &lt;= 4</code> or
          <code>2 &lt; x^2+y^2 &lt; 9</code> clips the graph cleanly to the region where it holds (boundary cells are cut exactly
          at the edge); an <b>equality</b> like <code>x^2+y^2 = 4</code> draws the constraint curve on the surface. Every boundary
@@ -212,7 +235,7 @@
          it is drawn (marching tetrahedra) <b>coloured by f</b>, so the constrained extrema appear as its hottest and coldest
          spots; candidates come from Newton on <code>∇f = λ·∇g, g = c</code> and carry ∇f ∥ ∇g arrows. Try
          <i>plane on sphere r = 3</i>: max f = 9 at (2,−1,−2) with λ = ½.</p>
-      <p><b>Continuity (Stetigkeit).</b> The continuity section classifies f on the plotted domain into
+      <p><b>Continuity.</b> The continuity section classifies f on the plotted domain into
          <code>Lipschitz ⊂ uniformly continuous ⊂ continuous</code>, each with a reason: suspected discontinuities are refined
          by bisection (a gap that survives every refinement is a <b>jump</b>; exploding values mark a <b>pole</b>), and the
          Lipschitz bound <code>L = sup ‖∇f‖</code> is verified by zooming in on the steepest point: if it stabilises, the mean
@@ -313,7 +336,7 @@
       </ul>
       <p>Feeding the <i>same bump</i> to all three equations is the whole lesson: identical modes, different physics.</p>
 
-      <h3>Modes (kleine Schwingungen)</h3>
+      <h3>Modes (small oscillations)</h3>
       <p>N masses and springs written in matrix form <code>M·ü = −K·u</code> (mass matrix M, stiffness matrix K; both shown for
          small N). The ansatz <code>u = φe^(iωt)</code> gives the <b>generalized eigenvalue problem (K − ω²M)φ = 0</b>, symmetrised
          as <code>K̃ = M^(−1/2)K M^(−1/2)</code> and diagonalised with the same QL eigensolver as the Schrödinger lab. Modes are
@@ -327,7 +350,7 @@
         <li><b>Pendulum term g/ℓ:</b> adds gravity restoring to every mass; pure chain physics becomes coupled pendula.</li>
       </ul>
 
-      <h3>Scatter (Streuung &amp; Wirkungsquerschnitt)</h3>
+      <h3>Scatter (scattering &amp; cross-section)</h3>
       <p>A parallel beam of particles (energy <code>E = ½v∞²</code>, impact parameter <code>b</code>) hits a central potential
          <code>V(r)</code>. The <b>deflection function</b> is computed from the exact classical scattering integral
          <code>Θ(b) = π − 2∫ b·du/√(1 − b²u² − V/E)</code> (u = 1/r, turning-point singularity removed analytically), and the
@@ -344,10 +367,10 @@
             geometric shadow. Long-range potentials (Coulomb) have <i>divergent</i> classical σ_tot.</li>
         <li>Attractive potentials can <b>capture</b> rays (spirals into the centre, gaps in Θ(b)).</li>
         <li><b>Annotate a ray</b>: pick one impact parameter and the graph labels the textbook triple:
-            the <b>Stoßparameter b</b> (bracket between beam axis and incoming asymptote), <b>r_min</b> (segment from the
-            centre to the closest approach), and the <b>Streuwinkel θ</b> (arc between the undeflected line and the outgoing
+            the <b>impact parameter b</b> (bracket between beam axis and incoming asymptote), <b>r_min</b> (segment from the
+            centre to the closest approach), and the <b>scattering angle θ</b> (arc between the undeflected line and the outgoing
             asymptote). Slide b through the beam and watch θ and r_min respond: the deflection function traced by hand.</li>
-        <li><b>Annotated Wirkungsquerschnitt:</b> the beam view also draws the <b>tube b ± db</b> (blue companion rays with a
+        <li><b>Annotated cross-section:</b> the beam view also draws the <b>tube b ± db</b> (blue companion rays with a
             db bracket) opening into the <b>dθ wedge</b>: the beam-annulus area 2πb·db landing in the solid-angle ring
             2π·sinθ·dθ, whose ratio <i>is</i> dσ/dΩ. The readout computes the per-ray value from a local derivative of the
             exact integral (with the analytic comparison for Rutherford / hard sphere), and the same ray appears as a labelled
@@ -377,11 +400,12 @@
           <b>Cauchy–Riemann</b> check for conformality.</li>
       </ul>
 
-      <h3>Theme</h3>
-      <p>Use the <code>☀</code> / <code>☾</code> button (top bar) to switch between dark and light mode. Your choice is remembered.</p>
+      <h3>Theme &amp; language</h3>
+      <p>Use the <code>☀</code> / <code>☾</code> button (top bar) to switch between dark and light mode, and the <b>Deutsch / English</b> button to switch the whole interface (this guide
+         included) between English and German. Both choices are remembered.</p>
 
       <h3>Saving a plot</h3>
-      <p>Click <code>⤓ Save</code> (top bar) to download the current 3-D view as a high-resolution <b>PNG image</b>, captioned
+      <p>Click <code>⤓ Save</code> (top bar) to download the current view as a high-resolution <b>PNG image</b>, captioned
          with the expression you're plotting, ready to drop into notes or a report.</p>
 
       <h3>Custom points</h3>
@@ -435,6 +459,7 @@
   <script src="src/controls.js"></script>
   <script src="src/presets.js"></script>
   <script src="src/scene.js"></script>
+  <script src="src/optics.js"></script>
   <script src="src/tests.js"></script>
 
   <!-- UI: the kit first (shared helpers + the lab registry), then one file per
@@ -459,6 +484,16 @@
   <script src="src/ui/chaos.js"></script>
   <script src="src/ui/seq.js"></script>
   <script src="src/ui/cplx.js"></script>
+  <script src="src/ui/optview.js"></script>
+  <script src="src/ui/refraction.js"></script>
+  <script src="src/ui/polar.js"></script>
+  <script src="src/ui/rays.js"></script>
+  <script src="src/ui/diffraction.js"></script>
+  <script src="src/ui/interfer.js"></script>
+  <script src="src/ui/abbe.js"></script>
+  <script src="src/ui/dispersion.js"></script>
+  <script src="src/ui/photons.js"></script>
+  <script src="src/i18n-optics.js"></script>
   <script src="src/ui/points.js"></script>
   <script src="src/ui/core.js"></script>
 

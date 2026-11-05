@@ -74,7 +74,7 @@
     viz.set2DRange(state.minkHalf);
     viz.renderMinkowski(m);
     setFormula('Minkowski diagram &nbsp;·&nbsp; β = <b>' + fmt(m.beta) + '</b> &nbsp; γ = <b>' + fmt(m.gamma) + '</b> &nbsp; φ = <b>' + fmt(m.phi) + '</b>');
-    setStats('1+1 spacetime &nbsp;·&nbsp; ' + state.minkWorldlines.length + ' worldline(s) · ' + state.minkEvents.length + ' event(s)');
+    setStats(T('1+1 spacetime') + ' &nbsp;·&nbsp; ' + state.minkWorldlines.length + ' ' + T('worldline(s)') + ' · ' + state.minkEvents.length + ' ' + T('event(s)'));
     minkReadout(m);
     syncMinkEventList();
   }
@@ -83,11 +83,11 @@
     if (!dom.minkReadout) return;
     var L = VF.Mink.boostMatrix(m.phi);
     var html = '<div class="ro-line"><span>β = v/c</span><b>' + fmt(m.beta) + '</b><span>γ</span><b>' + fmt(m.gamma) + '</b></div>';
-    html += '<div class="ro-line"><span>rapidity φ</span><b>' + fmt(m.phi) + '</b><span>βγ = sinh φ</span><b>' + fmt(m.sinh) + '</b></div>';
-    html += '<div class="ro-sub">Boost Λ = exp(φK) &nbsp; acting on (ct, x)ᵀ</div>' +
+    html += '<div class="ro-line"><span>' + T('rapidity φ') + '</span><b>' + fmt(m.phi) + '</b><span>βγ = sinh φ</span><b>' + fmt(m.sinh) + '</b></div>';
+    html += '<div class="ro-sub">Boost Λ = exp(φK) &nbsp; ' + T('acting on') + ' (ct, x)ᵀ</div>' +
       '<table class="mat-out"><tr><td>' + fmt(L[0][0]) + '</td><td>' + fmt(L[0][1]) + '</td></tr>' +
       '<tr><td>' + fmt(L[1][0]) + '</td><td>' + fmt(L[1][1]) + '</td></tr></table>';
-    html += '<div class="hint-good">A boost is a <b>hyperbolic rotation</b>: the same exp-of-a-generator as the Matrix lab’s R = exp(θK), but K is symmetric and cos/sin become cosh/sinh. It keeps <b>s² = (ct)² − x²</b> fixed (det Λ = 1). Rapidities <b>add</b>, so velocities compose through tanh.</div>';
+    html += '<div class="hint-good">' + T('A boost is a <b>hyperbolic rotation</b>: the same exp-of-a-generator as the Matrix lab’s R = exp(θK), but K is symmetric and cos/sin become cosh/sinh. It keeps <b>s² = (ct)² − x²</b> fixed (det Λ = 1). Rapidities <b>add</b>, so velocities compose through tanh.') + '</div>';
     dom.minkReadout.innerHTML = html;
   }
 
@@ -136,7 +136,7 @@
   function minkEventRow(e) {
     var pr = VF.Mink.toPrimed(e.x, e.ct, clampBeta(state.minkBeta)), s2 = VF.Mink.interval(e.x, e.ct);
     var kind = s2 > 1e-9 ? 'timelike (s² > 0)' : (s2 < -1e-9 ? 'spacelike (s² < 0)' : 'lightlike (s² = 0)');
-    return { title: kind + ',  s² = ' + fmt(s2),
+    return { title: T(kind) + ',  s² = ' + fmt(s2),
       text: (e.label ? e.label + ':  ' : '') + '(' + fmt(e.x) + ', ' + fmt(e.ct) + ') → (' + fmt(pr.x) + ', ' + fmt(pr.ct) + ')' };
   }
   function renderMinkEventList() {
@@ -224,7 +224,7 @@
     panel.appendChild(ctl.minkPresetDesc);
 
     panel.appendChild(sectionTitle('Worldlines'));
-    panel.appendChild(mk('div', { 'class': 'muted small', text: 'A constant-velocity particle through the origin. β_p = 0 is at rest (vertical); |β_p| → 1 approaches a light ray (45°).' }));
+    panel.appendChild(mk('div', { 'class': 'muted small', text: T('A constant-velocity particle through the origin. β_p = 0 is at rest (vertical); |β_p| → 1 approaches a light ray (45°).') }));
     ctl.minkWlIn = mk('input', { type: 'text', 'class': 'mcell', value: '0.5', title: 'particle velocity β_p', placeholder: 'β_p' });
     ctl.minkWlIn.addEventListener('keydown', function (e) { if (e.key === 'Enter') addMinkWorldline(); });
     panel.appendChild(mk('div', { 'class': 'point-add' }, [ctl.minkWlIn, button('Add', 'point-add-btn', addMinkWorldline)]));
@@ -232,7 +232,7 @@
     panel.appendChild(ctl.minkWlList);
 
     panel.appendChild(sectionTitle('Events'));
-    panel.appendChild(mk('div', { 'class': 'muted small', text: 'A point (x, ct) in spacetime. Each row shows its moving-frame coordinates (x′, ct′) and the invariant interval s² (hover for the causal type).' }));
+    panel.appendChild(mk('div', { 'class': 'muted small', text: T('A point (x, ct) in spacetime. Each row shows its moving-frame coordinates (x′, ct′) and the invariant interval s² (hover for the causal type).') }));
     ctl.minkEvX = mk('input', { type: 'text', 'class': 'mcell', value: '1', title: 'x: space', placeholder: 'x' });
     ctl.minkEvCt = mk('input', { type: 'text', 'class': 'mcell', value: '2', title: 'ct: time', placeholder: 'ct' });
     function evEnter(e) { if (e.key === 'Enter') addMinkEvent(); }

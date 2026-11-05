@@ -92,8 +92,8 @@
     if (state.dynShowFixed) { fps = VF.Dyn.fixedPoints(acc, -Xr, Xr, t); for (i = 0; i < fps.length; i++) markers.push({ x: fps[i].x, y: 0, color: fpColor(fps[i].type), r: 0.024 }); }
     viz.set2DRange(6.2);
     viz.render2D({ xr: [-Xr, Xr], yr: [-Vr, Vr], xlabel: 'x', ylabel: 'v', curves: curves, arrows: arrows, markers: markers, hlines: hlines });
-    setFormula('Phase space &nbsp; ẋ = v, &nbsp; v̇ = <b>' + esc(state.dynA) + '</b>');
-    setStats('(x, v) plane · ' + fps.length + ' fixed point(s)' + (driven ? ' · t = ' + fmt(t) + ' (driven)' : ''));
+    setFormula(T('Phase space') + ' &nbsp; ẋ = v, &nbsp; v̇ = <b>' + esc(state.dynA) + '</b>');
+    setStats(T('(x, v) plane') + ' · ' + fps.length + ' ' + T('fixed point(s)') + (driven ? ' · t = ' + fmt(t) + ' ' + T('(driven)') : ''));
     phaseReadout(fps);
   }
   function phaseReadout(fps) {

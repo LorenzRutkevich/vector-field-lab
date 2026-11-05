@@ -188,7 +188,7 @@
     kpK: 1, kpP: 2, kpR0: 2, kpV0: 0.52, kpView: 'orbit', kpPlaying: false, kpSpeed: 1,
     dpTh1: 2.1, dpTh2: 2.5, dpTwin: true, dpView: 'pend', dpPlaying: false, dpSpeed: 1,
     sqMode: 'seq', sqExpr: '1/n', sqLimit: '0', sqN: 60, sqEps: 0.1,
-    sqFExpr: 'x^n', sqFLim: '0', sqFa: 0, sqFb: 1, sqFn: 5,
+    sqFExpr: 'x^n', sqFLim: '(x == 1)', sqFa: 0, sqFb: 1, sqFn: 5,
     cxPreset: 'z^2', cxView: 'color', cxCustom: false, cxU: 'x^2 - y^2', cxV: '2*x*y', cxGrid: 12, cxR: 2
   };
   var cur = { input: null, result: null, error: null, bodyF: null, M: null, func: null, fieldCurve: null, manifold: null, mink: null, qm: null, phase: null, fourier: null, waves: null, modes: null, scatter: null };

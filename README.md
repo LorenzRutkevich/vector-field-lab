@@ -26,13 +26,14 @@ completely offline.
 > If your browser is strict about local files, serve the folder instead: run `python -m http.server`
 > here and open `http://localhost:8000`.
 
-A badge in the top bar (`✓ 241/241`) shows the built-in self-tests passing on every load.
+A badge in the top bar (`✓ passed/total`) shows the built-in self-tests passing on every load.
 
-## Nineteen labs
+## Twenty-seven labs
 
-The tab bar splits into **Math** (Functions, Sequences, Matrix, Fields, Manifolds, Fourier, Complex)
-and **Physics** (Phase, Kepler, Rigid body, Chaos, Modes, Scatter, Charges, Minkowski, Quantum, Spin,
-Atom, Waves).
+Three groups, switched at the top left: **Math** (Functions, Sequences, Matrix, Fields, Manifolds,
+Fourier, Complex), **Physics** (Phase, Kepler, Rigid body, Chaos, Modes, Scatter, Charges, Minkowski,
+Quantum, Spin, Atom, Waves) and **Optics** (Refraction, Polarization, Rays, Diffraction, Interference,
+Fourier optics, Dispersion, Light quanta).
 
 ### Math
 
@@ -91,6 +92,45 @@ Atom, Waves).
 - **Spin**, **Atom**: a qubit precessing on the Bloch sphere with projective measurement and the real
   hydrogen orbitals as a probability cloud or signed |ψ|² isosurface.
 
+### Optics
+
+Eight labs follow R. Gross, *Physik III: Optik und Quantenphänomene* (TU München), with the script's
+notation and sign conventions. All of them draw on one 2-D canvas in true wavelength colours and are
+animated, draggable and explained as you go. Every view has presets that say what to look for, a live
+readout and an explanation box that changes with what you are looking at.
+
+- **Refraction**: the exact Maxwell solution for a light beam at an interface, built from plane waves
+  that each carry their own Fresnel coefficients. The beam splits into a reflected and a refracted
+  beam, standing-wave fringes appear where incident and reflected light overlap, R∥ vanishes at the
+  **Brewster angle**, and beyond θc the transmitted beam turns into an **evanescent wave**. Metals work
+  too, with a complex index. A Huygens view shows the wavelets and their envelope, and a Fermat view
+  races photons along every path. The Fresnel curves (R, T, r, t, phase) follow the angle live.
+- **Polarization** (3-D): the E-vector along the beam through polarisers, λ/4 and λ/2 plates,
+  retarders and optical rotators, using the Jones calculus. It shows the polarisation ellipse on a
+  screen, the states on the Poincaré sphere, and Malus' law (including the three-polariser paradox).
+- **Rays**: thin-lens imaging with principal rays, intermediate images, the system's principal planes
+  and its ABCD matrix (magnifier, projector, camera, Kepler/Galilei telescope, microscope); a spherical
+  mirror with its caustic against a parabola; exact ray tracing with Sellmeier dispersion and Fresnel
+  partial reflections (spherical and chromatic aberration, prism with minimum deviation, fibre and
+  numerical aperture); the rainbow with the primary and secondary bows and Alexander's dark band.
+- **Diffraction**: a Huygens–Fresnel ripple tank behind slits and gratings, with path-difference
+  construction and phasors; Fraunhofer patterns (slit, double slit, grating, Airy) with white light,
+  resolving power and photon-by-photon buildup; 2-D apertures by FFT and Babinet's principle; the
+  Rayleigh and Sparrow criteria; Fresnel zones and the Poisson spot.
+- **Interference**: a Michelson interferometer with rings or straight fringes and a coherence envelope
+  (the interferogram is the Fourier transform of the spectrum); Fabry–Pérot with phasor sum, Airy
+  function and finesse; thin films in true interference colours (soap film, oil, anti-reflection
+  coating, Newton's rings); spatial coherence (van Cittert–Zernike).
+- **Fourier optics**: Abbe's 4f imaging, showing object, Fourier plane and image. Filters include
+  pupil (NA), dark field, Abbe–Porter slits, Zernike phase contrast and Schlieren, with coherent or
+  incoherent illumination.
+- **Dispersion**: phase and group velocity of wave packets for seven dispersion relations; the Lorentz
+  oscillator with n(ω) and κ(ω); "why light slows down", built layer by layer from re-radiating
+  charges; second-harmonic generation with phase matching and quasi-phase-matching.
+- **Light quanta**: Planck's law with Wien, Rayleigh–Jeans and the perceived colour of the radiator;
+  the photoelectric effect (photocell, I(U), Millikan plot); Compton scattering; three- and four-level
+  laser rate equations with threshold and clamping.
+
 ## Expression syntax
 
 - **Variables** `x`, `y`, `z` and time `t`. **Shortcuts** `r`, `rho`, `phi`, `theta`, `r2`.
@@ -121,8 +161,9 @@ Plain ES5 JavaScript and [Three.js](https://threejs.org) (r128, vendored). No fr
 
 | Area | Files |
 |---|---|
-| Math core | `parser.js`, `autodiff.js`, `fieldmath.js`, `linalg.js`, `manifolds.js` |
-| Physics | `quantum.js`, `minkowski.js`, `dynamics.js`, `waves.js`, `modes.js`, `scatter.js`, `bodies.js`, `rigid.js` |
+| Math core | `parser.js`, `autodiff.js`, `diffcheck.js`, `continuity.js`, `fieldmath.js`, `linalg.js`, `manifolds.js`, `fourier.js`, `seqlab.js`, `cplx.js` |
+| Optics | `optics.js` (Fresnel, Jones, ABCD, Planck, FFT, Bessel, CIE colour), `ui/optview.js` (2-D canvas, charts), `i18n-optics.js` |
+| Physics | `quantum.js`, `minkowski.js`, `dynamics.js`, `waves.js`, `modes.js`, `scatter.js`, `bodies.js`, `rigid.js`, `rigidshapes.js`, `emcharges.js`, `spin.js`, `atom.js`, `kepler.js`, `dpend.js` |
 | Rendering | `scene.js`, `controls.js`, `colormaps.js` |
 | Interface | `ui/kit.js` (helpers, state, registry), `ui/core.js` (orchestration), `ui/<lab>.js` (one per lab) |
 | Content | `presets.js`, `design.js`, `i18n.js`, `tests.js` |
@@ -140,8 +181,10 @@ K.lab({
 ```
 
 `ui/core.js` drives all of them through that single table, so tab switching, the animation frame, panel
-building and the Space key are each one loop instead of a nineteen-way branch. Adding a lab means adding
-a file and a `<script>` tag and nothing in `core.js` changes.
+building and the Space key are each one loop instead of a 27-way branch. Adding a lab means adding
+a file and a `<script>` tag and nothing in `core.js` changes. The Optics labs set `canvas: true` and draw
+on a shared 2-D canvas (`ui/optview.js`); each one also brings its German strings (`OV.i18n`), its help
+section (`OV.addHelp`) and its self-tests (`VF.extraTests`), so a lab stays one self-contained file.
 
 The math core is covered by in-app self-tests spanning the parser, linear algebra, field operators,
 automatic differentiation, line integrals, manifold geometry, Lorentz boosts, the Schrödinger

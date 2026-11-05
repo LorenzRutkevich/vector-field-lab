@@ -23,12 +23,57 @@
 
   /* a lab's key fixes its DOM ids: 'kepler' -> dom.tabKepler / dom.panelKepler */
   function cap(key) { return key.charAt(0).toUpperCase() + key.slice(1); }
-  function tabEl(key) { return dom['tab' + cap(key)]; }
-  function panelEl(key) { return dom['panel' + cap(key)]; }
+  /* labs added later (Optics) are found by id, so app.js's dom map needn't grow */
+  function tabEl(key) { return dom['tab' + cap(key)] || document.getElementById('tab-' + key); }
+  function panelEl(key) { return dom['panel' + cap(key)] || document.getElementById('panel-' + key); }
+
+  /* ---- tab groups: Math / Physics / Optics ---------------------------------
+     27 tabs no longer fit one strip, so the group labels become a switcher and
+     only the active group's tabs are shown. The switcher reuses the label
+     spans (#grp-math …) so applyStaticI18n keeps translating them. */
+  var groups = [], lastInGroup = {};
+  function setupGroups() {
+    var wrap = document.querySelector('.tabs-wrap'); if (!wrap) return;
+    var els = wrap.querySelectorAll('.tab-group'); if (els.length < 2) return;
+    var sw = document.createElement('div'); sw.className = 'group-switch';
+    for (var i = 0; i < els.length; i++) (function (g, gid) {
+      var lbl = g.querySelector('.tab-group-label'), first = g.querySelector('.tab');
+      var b = document.createElement('button'); b.className = 'group-btn';
+      if (lbl) b.appendChild(lbl);
+      b.addEventListener('click', function () {
+        var key = lastInGroup[gid] || (first && first.id.replace('tab-', ''));
+        if (key && labs[key]) switchMode(key); else showGroup(g);
+      });
+      sw.appendChild(b);
+      groups.push({ el: g, btn: b, id: gid });
+    })(els[i], 'g' + i);
+    wrap.insertBefore(sw, wrap.firstChild);
+    wrap.classList.add('grouped');
+  }
+  function showGroup(gEl) {
+    for (var i = 0; i < groups.length; i++) {
+      var on = groups[i].el === gEl;
+      groups[i].el.classList.toggle('collapsed', !on);
+      groups[i].btn.classList.toggle('active', on);
+    }
+  }
+  function syncGroup(m) {
+    var tb = tabEl(m); if (!tb) return;
+    for (var i = 0; i < groups.length; i++) if (groups[i].el.contains(tb)) { lastInGroup[groups[i].id] = m; showGroup(groups[i].el); return; }
+  }
+
+  /* the HUD hint: a lab may give a string or a function (per-view hints) */
+  function refreshHud() {
+    var L = labs[state.mode] || {}, h = typeof L.hud === 'function' ? L.hud() : L.hud;
+    if (dom.hudHint) dom.hudHint.innerHTML = T(h || (state.mode === 'minkowski' ? HUD_MINK : (L.flat ? HUD_FLAT : HUD_3D)));
+  }
 
   /* ---- mode switching ----------------------------------------------------- */
   function switchMode(m) {
+    var prev = labs[state.mode];
+    if (prev && prev.leave && state.mode !== m) prev.leave();   /* e.g. restore 3-D helpers the lab hid */
     state.mode = m;
+    syncGroup(m);
     K.eachLab(function (L, key) {
       if (L.tab === false) return;
       var tb = tabEl(key); if (tb) tb.classList.toggle('active', m === key);
@@ -48,7 +93,9 @@
     viz.setAxisScale(as[0], as[1], as[2]);
     if (flat) viz.enter2D(); else viz.exit2D();
     if (flat) hideColorbar();
-    if (dom.hudHint) dom.hudHint.innerHTML = T(m === 'minkowski' ? HUD_MINK : (flat ? HUD_FLAT : HUD_3D));
+    /* the Optics labs draw on their own 2-D canvas overlay (ui/optview.js) */
+    if (VF.OptView) VF.OptView.setActive(!!L.canvas, L);
+    refreshHud();
     if (L.enter) L.enter();
   }
 
@@ -85,6 +132,7 @@
     function byId(id) { return document.getElementById(id); }
     var gm = byId('grp-math'); if (gm) gm.textContent = T('Math');
     var gp = byId('grp-phys'); if (gp) gp.textContent = T('Physics');
+    var go = byId('grp-optics'); if (go) go.textContent = T('Optics');
     var s = byId('btn-save'); if (s) { s.textContent = T('⤓ Save'); s.title = T('save this view as a PNG image'); }
     var rv = byId('btn-reset'); if (rv) { rv.textContent = T('Reset view'); rv.title = T('reset camera (R)'); }
     var hp = byId('btn-help'); if (hp) hp.textContent = T('Help');
@@ -92,6 +140,8 @@
     var db = byId('diag-badge'); if (db && !db.classList.contains('fail')) db.title = T('self-tests');   /* keep app.js's list of failing tests */
     var lb = byId('btn-lang'); if (lb) lb.textContent = (VF.I18n.getLang() === 'de') ? 'English' : 'Deutsch';
     if (dom.hudHint) dom.hudHint.innerHTML = T(HUD_3D);      /* initial mode is a 3-D tab; switchMode overrides on change */
+    var htitle = document.querySelector('#help h2');
+    if (htitle) htitle.innerHTML = '<span class="nabla">∇</span> ' + T('Vector Field Lab: quick guide');
     var hbody = byId('help-body');
     if (hbody && VF.I18n) hbody.innerHTML = (VF.I18n.getLang() === 'de') ? VF.I18n.helpDE() : (helpEN || hbody.innerHTML);
   }
@@ -115,6 +165,8 @@
   /* ---- init --------------------------------------------------------------- */
   function init(vizInstance, domRefs) {
     K.setRuntime(vizInstance, domRefs);   /* hands viz + dom to every lab module */
+    setupGroups();
+    syncGroup(state.mode);
 
     buildAllPanels();
 
@@ -129,9 +181,11 @@
 
     /* keyboard shortcuts */
     window.addEventListener('keydown', function (e) {
-      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;   /* leave Ctrl+R (reload) etc. to the browser */
       if (e.key === ' ') {
         e.preventDefault();
+        if (e.repeat) return;                         /* holding Space must not flicker play/pause */
         var L = labs[state.mode];
         if (L && L.togglePlay) L.togglePlay();
       }
@@ -159,7 +213,7 @@
   function setTheme(mode) { viz.setTheme(mode); switchMode(state.mode); }  /* re-dispatch: some labs (Bloch wires, 2-D canvases) bake theme colours into geometry */
 
   VF.UI = {
-    init: init, setTheme: setTheme, resetView: resetView, setLanguage: setLanguage, _state: state,
+    init: init, setTheme: setTheme, refreshHud: refreshHud, resetView: resetView, setLanguage: setLanguage, _state: state,
     /* test seam: advance the dropped bodies deterministically (E2E / screenshots) */
     _stepBodies: function (n) {
       var F = labs.fields;
