@@ -53,7 +53,7 @@
       if (ctl.sqFLimIn) markInput(ctl.sqFLimIn, !!fl);
       if (!fn || !fl) { setError('fₙ: ' + T('invalid expression')); return; }
       var f2 = function (n, x) { return fn(x, n, 0, 0); }, fL = function (x) { return fl(x, 0, 0, 0); };
-      var a = state.sqFa, b = state.sqFb, n = Math.round(state.sqFn), NX = 240;
+      var a = Math.min(state.sqFa, state.sqFb), b = Math.max(state.sqFa, state.sqFb), n = Math.round(state.sqFn), NX = 240;
       var cf = [], cl = [], cu = [], cd = [], lo = Infinity, hi = -Infinity;
       for (i = 0; i <= NX; i++) {
         var x = a + (b - a) * i / NX, vf2 = f2(n, x), vl = fL(x);
@@ -65,8 +65,8 @@
       viz.render2D({
         xr: [a, b], yr: [lo - pad, hi + pad], xlabel: 'x', ylabel: 'f',
         curves: [
-          { pts: cu, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.6 }, { pts: cd, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.6 },
-          { pts: cl, color: isLight() ? 0x334155 : 0xdfe5f0, op: 0.85 }, { pts: cf, color: 0x4cc9f0, op: 1 }
+          { pts: cu, color: K.ref('ref'), op: 0.6 }, { pts: cd, color: K.ref('ref'), op: 0.6 },
+          { pts: cl, color: K.ref('ink'), op: 0.85 }, { pts: cf, color: 0x4cc9f0, op: 1 }
         ]
       });
       var sup = VF.Seq.supDist(f2, fL, n, a, b);
@@ -80,6 +80,8 @@
       var HOR = 500, raw = VF.Seq.values(function (nn) { return an(nn, 0, 0, 0); }, HOR);
       var vals = state.sqMode === 'ser' ? VF.Seq.partialSums(raw) : raw;
       var L = evalNum(state.sqLimit), N = Math.round(state.sqN), dots = [], lo2 = Infinity, hi2 = -Infinity;
+      /* an empty box means "no limit claimed"; anything else that is not a number is a typo and is marked as one */
+      if (ctl.sqLimIn) markInput(ctl.sqLimIn, !String(state.sqLimit || '').replace(/\s/g, '') || isFinite(L));
       for (i = 0; i < N && i < vals.length; i++) {
         if (!isFinite(vals[i])) continue;
         dots.push([i + 1, vals[i]]);
@@ -113,7 +115,7 @@
     if (isFinite(L)) {
       if (Ne != null) {
         html += '<div class="ro-line"><span>N(ε)</span><b>' + Ne + '</b></div>';
-        html += '<div class="hint-good">' + T('The ε–N game, won: from N(ε) on, EVERY term stays inside (L−ε, L+ε). Convergence means: for every ε someone hands you, you can answer with such an N.') + '</div>';
+        html += '<div class="hint-good">' + T('The ε–N game, won as far as computed (n ≤ 500): from N(ε) on, every term stays inside (L−ε, L+ε). Convergence means: for every ε someone hands you, you can answer with such an N. A finite check cannot prove it: the harmonic series leaves any band, only very late.') + '</div>';
       } else {
         html += '<div class="hint-bad">' + T('Within the computed horizon the tail keeps escaping the ε-band: no convergence to this L (shrink ε only if you can still answer with an N!).') + '</div>';
       }
@@ -143,17 +145,17 @@
     ], state.sqMode, function (v) { state.sqMode = v; refreshSeqInputs(); renderSeq(); });
     panel.appendChild(field('Mode', ctl.sqModeSel));
     ctl.sqBoxA = mk('div', {}, []);
-    ctl.sqIn = exprInput(state.sqExpr, function (v) { state.sqExpr = v; renderSeq(); });
+    ctl.sqIn = exprInput(state.sqExpr, function (v) { state.sqExpr = v; renderSeq(); }, renderSeq);
     ctl.sqBoxA.appendChild(field('aₙ', ctl.sqIn, 'use n'));
-    ctl.sqLimIn = exprInput(state.sqLimit, function (v) { state.sqLimit = v; renderSeq(); });
+    ctl.sqLimIn = exprInput(state.sqLimit, function (v) { state.sqLimit = v; renderSeq(); }, renderSeq);
     ctl.sqBoxA.appendChild(field('limit L', ctl.sqLimIn));
     var nsl = sliderCtl(10, 200, 1, state.sqN, function (v) { state.sqN = Math.round(v); renderSeq(); });
     ctl.sqBoxA.appendChild(field('terms shown N', nsl.node));
     panel.appendChild(ctl.sqBoxA);
     ctl.sqBoxF = mk('div', {}, []);
-    ctl.sqFIn = exprInput(state.sqFExpr, function (v) { state.sqFExpr = v; renderSeq(); });
+    ctl.sqFIn = exprInput(state.sqFExpr, function (v) { state.sqFExpr = v; renderSeq(); }, renderSeq);
     ctl.sqBoxF.appendChild(field('fₙ(x)', ctl.sqFIn, 'use n and x'));
-    ctl.sqFLimIn = exprInput(state.sqFLim, function (v) { state.sqFLim = v; renderSeq(); });
+    ctl.sqFLimIn = exprInput(state.sqFLim, function (v) { state.sqFLim = v; renderSeq(); }, renderSeq);
     ctl.sqBoxF.appendChild(field('limit f(x)', ctl.sqFLimIn));
     ctl.sqFaI = numInput(state.sqFa, function (v) { state.sqFa = v; renderSeq(); });
     ctl.sqFbI = numInput(state.sqFb, function (v) { state.sqFb = v; renderSeq(); });

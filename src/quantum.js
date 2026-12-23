@@ -26,7 +26,10 @@
 
   /* Eigenvalues + eigenvectors of a symmetric tridiagonal matrix.
      d[0..n-1] diagonal (→ eigenvalues, in place); e[1..n-1] subdiagonal (e[0] free);
-     z = identity in, eigenvectors in its COLUMNS out. */
+     z = identity in, eigenvectors out. z is stored BY COLUMN, z[j][k] = component k
+     of vector j, each column one typed array: a rotation mixes two neighbouring
+     columns, so the inner loop (all the O(n³) work) runs over two contiguous
+     arrays instead of hopping through n row arrays. Same arithmetic, same result. */
   function tqli(d, e, n, z) {
     var m, l, iter, i, k, s, r, p, g, f, dd, c, b;
     for (i = 1; i < n; i++) e[i - 1] = e[i];
@@ -53,10 +56,11 @@
             r = (d[i] - g) * s + 2 * c * b;
             d[i + 1] = g + (p = s * r);
             g = c * r - b;
+            var za = z[i], zb = z[i + 1];
             for (k = 0; k < n; k++) {
-              f = z[k][i + 1];
-              z[k][i + 1] = s * z[k][i] + c * f;
-              z[k][i] = c * z[k][i] - s * f;
+              f = zb[k];
+              zb[k] = s * za[k] + c * f;
+              za[k] = c * za[k] - s * f;
             }
           }
           if (r === 0 && i >= l) continue;
@@ -78,7 +82,7 @@
     }
     e[0] = 0;
     var z = new Array(N);
-    for (i = 0; i < N; i++) { z[i] = new Array(N); for (j = 0; j < N; j++) z[i][j] = (i === j) ? 1 : 0; }
+    for (i = 0; i < N; i++) { z[i] = new Float64Array(N); z[i][i] = 1; }   /* by column, see tqli */
     tqli(d, e, N, z);
     var idx = new Array(N);
     for (i = 0; i < N; i++) idx[i] = i;
@@ -86,7 +90,8 @@
     var E = new Array(N), psi = new Array(N);
     for (j = 0; j < N; j++) {
       var col = idx[j], v = new Array(N), s2 = 0, mx = 0, mi = 0;
-      for (i = 0; i < N; i++) { v[i] = z[i][col]; s2 += v[i] * v[i]; }
+      var zc = z[col];
+      for (i = 0; i < N; i++) { v[i] = zc[i]; s2 += v[i] * v[i]; }
       var nrm = Math.sqrt(s2 * dx) || 1;
       /* sign: main lobe positive; equal mirror lobes of an odd state (a round-off
          tie) go to the RIGHT-hand lobe, so the convention does not flip with N */

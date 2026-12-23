@@ -39,7 +39,7 @@
     var Vfn = function (x) { return c.fn(x, 0, 0, 0); };
     var L = state.qmL, N = Math.round(state.qmN);
     var sol = VF.QM.solve(Vfn, -L, L, N);
-    cur.qm = { sol: sol, Vfn: Vfn, packet: null };
+    cur.qm = { sol: sol, Vfn: Vfn, packet: null, key: state.qmV + '|' + L + '|' + N };
     if (state.qmMode !== 'states') qmBuildPacket();
     renderQuantumView();
   }
@@ -58,7 +58,7 @@
     var NV = 420, minV = Infinity, maxV = -Infinity, Vraw = [];
     for (i = 0; i < NV; i++) { var x = -L + 2 * L * i / (NV - 1), vv = Vfn(x); Vraw.push([x, vv]); if (isFinite(vv)) { if (vv < minV) minV = vv; if (vv > maxV) maxV = vv; } }
     if (!isFinite(minV)) { minV = 0; maxV = 1; }
-    var Vcol = isLight() ? 0x334155 : 0xe2e8f2;
+    var Vcol = K.ref('ink');
     var curves = [], hlines = [], markers = [];
 
     if (state.qmMode === 'states') {
@@ -91,12 +91,12 @@
       var pamp = 0.7 * (e2max - Eexp), dp = [[-L, Eexp]];                            /* |ψ|² = 0 at the walls */
       for (i = 0; i < sol.N; i++) dp.push([sol.x[i], Eexp + pamp * ev.dens[i] / dmax]);
       dp.push([L, Eexp]);
-      hlines.push({ y: Eexp, color: isLight() ? 0x9aa7bd : 0x8b96ab, op: 0.6, label: '⟨E⟩' });
+      hlines.push({ y: Eexp, color: K.ref('ref'), op: 0.6, label: '⟨E⟩' });
       curves.push({ pts: dp, color: 0xff5cc8, op: 0.98 });
       markers.push({ x: ev.xmean, y: Eexp, color: 0xffd166, r: 0.018 });
       /* classical turning points V(x) = ⟨E⟩: where a classical particle would reverse */
       var tps = VF.QM.turningPoints(Vfn, Eexp, -L, L);
-      for (i = 0; i < tps.length && i < 8; i++) markers.push({ x: tps[i], y: Eexp, color: isLight() ? 0x9aa7bd : 0x8b96ab, r: 0.011 });
+      for (i = 0; i < tps.length && i < 8; i++) markers.push({ x: tps[i], y: Eexp, color: K.ref('ref'), r: 0.011 });
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [e2min, e2max], xlabel: 'x', ylabel: 'E', curves: curves, hlines: hlines, markers: markers });
       var sn1 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN1))), sn2 = Math.max(0, Math.min(sol.N - 1, Math.round(state.qmN2)));
       setFormula((state.qmMode === 'super'
@@ -216,7 +216,9 @@
   K.lab({
     key: 'quantum', label: 'Quantum', flat: true, panel: buildQuantumPanel,
     refresh: refreshQMInputs,
-    enter: function () { viz._render2D = renderQuantumView; qmSolve(); },
+    /* unchanged V, L, N: just redraw (a re-solve would rewind ψ(x,t) to t = 0 on
+       every tab round trip and theme / language switch) */
+    enter: function () { viz._render2D = renderQuantumView; if (cur.qm && cur.qm.sol && cur.qm.key === state.qmV + '|' + state.qmL + '|' + Math.round(state.qmN)) renderQuantumView(); else qmSolve(); },
     togglePlay: function () { if (state.qmMode !== 'states') toggleQMPlay(); },
     frame: function () {
       if (!(state.qmPlaying && state.qmMode !== 'states')) return;

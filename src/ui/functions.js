@@ -172,6 +172,8 @@
 
   function renderFunc() {
     if (state.mode !== 'functions' || !cur.func) return;
+    /* cur.func is the last VALID parse: after a type switch onto an invalid expression it still belongs to the old type */
+    if ((cur.func.type === 'vec') !== (state.funcType === 'vec') || (cur.func.vars && cur.func.vars.length !== funcVars().length)) return;
     viz.clearVectorField(); viz.clearScalar(); viz.clearStreamlines(); viz.clearMatrix();
     if (state.funcType === 'vec') return renderVecFunc();
     renderScalarFunc();
@@ -434,7 +436,7 @@
       setStats('z = f(x,y) &nbsp; f(a,b) = ' + fmt(f.value) + (extras.length ? ' &nbsp;·&nbsp; ' + (extras.length + 1) + ' ' + T('surfaces') : '') +
         (f.lagResult ? ' &nbsp;·&nbsp; Lagrange: ' + f.lagResult.cands.length : '') + (f.adOK ? '' : ' &nbsp;(FD)'));
     } else {
-      var sfield = VF.FieldMath.scalarField(rmask(f.fn), 'f'), nn = Math.min(state.scalarN, 16);
+      var sfield = VF.FieldMath.scalarField(rmask(f.fn), 'f'), nn = Math.min(16, Math.round(4 + state.funcRes / 8));
       var list = VF.FieldMath.sampleScalar(sfield, domain(), nn, state.t);
       /* constraint surfaces {g = c} coloured by f + Lagrange candidates ∇f = λ∇g:
          the extrema of f restricted to the surface become visible as its
@@ -560,7 +562,7 @@
     html += '<div class="ro-sub">' + T('Taylor polynomial') + ' (' + T('degree') + ' ' + state.taylorDeg + ')</div>';
     if (!f.adOK) html += '<div class="muted small">' + T('Exact Taylor needs elementary functions; ∇f and H above use finite differences.') + '</div>';
     else if (state.funcType === '1d') html += '<div class="taylor-poly">' + taylor1DHtml(f, state.taylorDeg) + '</div>';
-    else html += '<div class="muted small">' + T('2nd-order form:') + ' f(P) + ∇f·Δ + ½·Δᵀ·H·Δ&nbsp; (' + T('∇f, H above') + '). ' + T('Surface drawn to degree') + ' ' + state.taylorDeg + '.</div>';
+    else html += '<div class="muted small">' + T('2nd-order form:') + ' f(P) + ∇f·Δ + ½·Δᵀ·H·Δ&nbsp; (' + T('∇f, H above') + ').' + (state.funcType === '2d' ? ' ' + T('Surface drawn to degree') + ' ' + state.taylorDeg + '.' : '') + '</div>';
     html += tdReadoutHtml(f);
     if (f.cons && (state.funcType === '2d' || state.funcType === '3d')) html += lagReadoutHtml(f);
     if (state.ctOn) html += ctReadoutHtml(f);
@@ -607,6 +609,7 @@
     if (!rep.continuous) html += '<div class="muted small">' + T('fails automatically: uniform continuity implies continuity.') + '</div>';
     else if (rep.uniform) html += '<div class="muted small">' + T('the domain is bounded and f is continuous up to its boundary ⇒ uniformly continuous by Heine–Cantor: one δ(ε) works everywhere.') + (rep.removable ? ' ' + T('(the isolated undefined points are removable: f extends continuously across them.)') : '') + '</div>';
     else if (rep.pole || rep.blow) html += '<div class="muted small">' + T('the values blow up near the marked point, so for small ε no single δ works there:') + ' @ ' + ptStr((rep.pole || rep.blow).at) + '</div>';
+    else if (rep.oscE && rep.oscE.sides) html += '<div class="muted small">' + T('f tends to different values from different directions at') + ' ' + ptStr(rep.oscE.at) + ' (Δ ≈ ' + fmt(rep.oscE.amp) + '): ' + T('there is no limit there, so no single δ(ε) can work.') + '</div>';
     else if (rep.oscE) html += '<div class="muted small">' + T('f oscillates with non-vanishing amplitude at ever finer scales near') + ' ' + ptStr(rep.oscE.at) + ': ' + T('no single δ(ε) can work.') + '</div>';
     /* Lipschitz */
     html += '<div class="ro-line"><span>' + T('Lipschitz continuous') + '</span>' + mark(rep.lipschitz) + '</div>';
@@ -625,7 +628,8 @@
     var lr = f.lagResult, is3 = lr && lr.surf3d;
     if (!lr || !lr.chains) return html + '<div class="muted small">' + T('The constraints have no boundary points inside the domain. Raise ±R.') + '</div>';
     var cds = lr.cands, i;
-    function cpt(cd) { return '(' + fmt(cd.x) + ', ' + fmt(cd.y) + (cd.z != null ? ', ' + fmt(cd.z) : '') + ')'; }
+    function cz(v) { return Math.abs(v) < 1e-9 * state.R ? 0 : v; }   /* root-finder round-off (-7.98e-19) is not a coordinate */
+    function cpt(cd) { return '(' + fmt(cz(cd.x)) + ', ' + fmt(cz(cd.y)) + (cd.z != null ? ', ' + fmt(cz(cd.z)) : '') + ')'; }
     html += '<div class="muted small">' + T(is3
       ? 'Candidates solve ∇f = λ·∇g on the constraint surface: there the level set of f is tangent to {g = c}, so f has zero slope along the surface. At each candidate the arrows show ∇f (magenta) ∥ ∇g (cyan).'
       : 'Candidates solve ∇f = λ·∇g on the red curve: there the level line of f is tangent to the constraint, so f has zero slope along it.') + '</div>';
@@ -731,9 +735,12 @@
     for (k = 0; k <= deg; k++) {
       if (isFinite(c[k]) && Math.abs(c[k]) < 1e-10) continue;   /* NaN stays visible, never silently "0" */
       var basis = k === 0 ? '' : (k === 1 ? '·(x−a)' : '·(x−a)<sup>' + k + '</sup>');
-      terms.push('<span class="tk">' + fmt(c[k]) + basis + '</span>');
+      /* "1 − 1.08·(x−a)", not "1 + -1.08·(x−a)": the sign becomes the operator */
+      var neg = c[k] < 0, first = !terms.length;
+      terms.push((first ? '' : ' <span class="op">' + (neg ? '−' : '+') + '</span> ') +
+        '<span class="tk">' + (first && neg ? '−' : '') + fmt(Math.abs(c[k])) + basis + '</span>');
     }
-    var poly = terms.length ? terms.join(' <span class="op">+</span> ') : '0';
+    var poly = terms.length ? terms.join('') : '0';
     var deriv = [];
     for (k = 0; k <= Math.min(deg, 4); k++) deriv.push('f<sup>(' + k + ')</sup>(a) = ' + fmt(c[k] * factorial(k)));
     return 'T<sub>' + deg + '</sub>(x) = ' + poly +
@@ -790,7 +797,7 @@
 
   function buildFunctionsPanel() {
     var panel = mk('div', { 'class': 'panel-body' });
-    panel.appendChild(mk('div', { 'class': 'note', text: T('Scalar functions (Taylor, gradient, Hessian), vector maps (full Jacobian, div, curl) and parametric curves with line integrals ∮F·dr, all via exact automatic differentiation.') }));
+    panel.appendChild(mk('div', { 'class': 'note', text: T('Scalar functions (Taylor, gradient, Hessian, extrema under constraints) and vector maps (full Jacobian, div, curl), all via exact automatic differentiation.') }));
 
     ctl.funcTypeSel = select([
       { v: '1d', label: 'f(x): curve' }, { v: '2d', label: 'f(x,y): surface' }, { v: '3d', label: 'f(x,y,z): volume' },
@@ -927,8 +934,8 @@
     ctl.fbNode.style.display = (ty === 'vec' || (scalar && sn >= 2)) ? '' : 'none';
     ctl.fcNode.style.display = (ty === 'vec' || (scalar && sn >= 3)) ? '' : 'none';
     ctl.resNode.style.display = scalar ? '' : 'none';
-    ctl.showFuncChk.style.display = scalar ? '' : 'none';
-    ctl.showTaylorChk.style.display = scalar ? '' : 'none';
+    ctl.showFuncChk.style.display = (scalar && sn < 3) ? '' : 'none';
+    ctl.showTaylorChk.style.display = (scalar && sn < 3) ? '' : 'none';
     ctl.gradChk.style.display = (scalar && sn >= 2) ? '' : 'none';
     ctl.fFieldChk.style.display = ty === 'vec' ? '' : 'none';
     ctl.fJacChk.style.display = ty === 'vec' ? '' : 'none';

@@ -116,7 +116,24 @@
       return [-Vp * x / r, -Vp * y / r];
     }
     var x = -R0, y = b, vx = vinf, vy = 0, t = 0;
-    var pts = [[x, y]], ts = [0], captured = false, i;
+    /* opts.asym: start ON the true orbit.  The plain launch above (an undeflected
+       ray with speed v∞ at finite R0) carries the energy E + V(R0) and skips all
+       bending outside R0: degrees of error for a long-range V at the small R0 the
+       beam view uses.  The orbit integral gives the exact state at r = R0, and
+       the bending still to come after the exit. */
+    function swept(um) {                 /* polar angle swept between r = ∞ and r = 1/um */
+      var s = 0, n = 200, k, u;
+      for (k = 0; k < n; k++) { u = um * (k + 0.5) / n; s += Math.abs(b) / Math.sqrt(Math.max(1e-14, 1 - b * b * u * u - Vfn(1 / u) / E)); }
+      return s * um / n;
+    }
+    var g0 = 1 - b * b / (R0 * R0) - Vfn(R0) / E, asym = !!opts.asym && g0 > 0, sg = b < 0 ? -1 : 1;
+    if (asym) {
+      var ph0 = swept(1 / R0), vr0 = -vinf * Math.sqrt(g0), vt0 = vinf * Math.abs(b) / R0;
+      x = -R0 * Math.cos(ph0); y = sg * R0 * Math.sin(ph0);
+      vx = (vr0 * x + sg * vt0 * y) / R0; vy = (vr0 * y - sg * vt0 * x) / R0;
+      t = (x + R0) / vinf;               /* keeps the beam front flat: all rays pass x = −R0 at t = 0 */
+    }
+    var pts = [[x, y]], ts = [t], captured = false, i;
     for (i = 0; i < maxSteps; i++) {
       var r = Math.sqrt(x * x + y * y);
       if (r < 0.02) { captured = true; break; }
@@ -158,7 +175,9 @@
       t += h;
       pts.push([x, y]); ts.push(t);
     }
-    return { pts: pts, ts: ts, T: t, captured: captured, theta: Math.atan2(vy, vx), vEnd: [vx, vy] };
+    var thOut = Math.atan2(vy, vx), rEnd = Math.sqrt(x * x + y * y);
+    if (asym && !captured && rEnd > R0) { thOut = Math.atan2(y, x) - sg * swept(1 / rEnd); thOut = Math.atan2(Math.sin(thOut), Math.cos(thOut)); }
+    return { pts: pts, ts: ts, T: t, captured: captured, theta: thOut, vEnd: [vx, vy] };
   }
 
   /* dσ/dΩ for ONE impact parameter, from a local derivative of the exact
@@ -170,7 +189,7 @@
     if (!d0.ok || d0.capture || !dp.ok || dp.capture || !dm.ok || dm.capture) return { ok: false };
     var dtdb = (fold(dp.theta) - fold(dm.theta)) / (2 * db);
     var th = fold(d0.theta), s = Math.sin(th);
-    if (Math.abs(dtdb) < 1e-12 || s < 1e-9) return { ok: false, theta: th };
+    if (Math.abs(dtdb) < 1e-12 || s < 1e-6) return { ok: false, theta: th };   /* 1e−6 as in crossSection: a missed ray's Θ is the quadrature's 2.6e−7 residue, not an angle */
     return { ok: true, theta: th, Theta: d0.theta, rmin: d0.rmin, dtdb: dtdb, ds: b / (s * Math.abs(dtdb)) };
   }
 

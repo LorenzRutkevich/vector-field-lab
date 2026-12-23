@@ -63,6 +63,7 @@
     if (!isFinite(w.re) || !isFinite(w.im)) return [0.5, 0.5, 0.5];
     var m = Math.sqrt(w.re * w.re + w.im * w.im);
     if (m < 1e-300) return [0, 0, 0];
+    if (m === Infinity) m = Number.MAX_VALUE;                /* re²+im² overflowed: still a (bright) pole, not NaN */
     var hue = Math.atan2(w.im, w.re) / (2 * Math.PI);
     var lg = Math.log(m) / Math.LN2;
     var band = lg - Math.floor(lg);                          /* |w| contour bands */

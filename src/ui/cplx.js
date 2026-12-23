@@ -34,7 +34,7 @@
     if (!f) { setError('u, v: ' + T('invalid expression')); return; }
     var S = state.cxR, i, j;
     if (state.cxView === 'color') {
-      var key = (state.cxCustom ? 'c|' + state.cxU + '|' + state.cxV : 'p|' + state.cxPreset) + '|' + S;
+      var key = (state.cxCustom ? 'c|' + state.cxU + '|' + state.cxV + '|' + state.normKind + state.normP : 'p|' + state.cxPreset) + '|' + S;
       if (cxCache.key !== key) {
         var W = 300, cv = document.createElement('canvas');
         cv.width = W; cv.height = W;
@@ -43,7 +43,7 @@
         cx2.putImageData(img, 0, 0);
         cxCache = { key: key, canvas: cv };
       }
-      viz.render2D({
+      viz.render2D({ equal: true,
         xr: [-S, S], yr: [-S, S], xlabel: 'Re z', ylabel: 'Im z',
         image: { canvas: cxCache.canvas, x0: -S, x1: S, y0: -S, y1: S }
       });
@@ -66,7 +66,7 @@
         }
         curves.push({ pts: pts2, color: lines[li2].kind === 'v' ? 0xffb454 : 0x4cc9f0, op: 0.85 });
       }
-      viz.render2D({ xr: [-W2, W2], yr: [-W2, W2], xlabel: 'Re w', ylabel: 'Im w', curves: curves });
+      viz.render2D({ xr: [-W2, W2], yr: [-W2, W2], xlabel: 'Re w', ylabel: 'Im w', curves: curves, equal: true });
       setStats(T('the image of the input grid under w = f(z), orthogonal wherever f is conformal'));
     }
     setFormula('w = f(z) = ' + (state.cxCustom ? 'u + iv, u = ' + esc(state.cxU) + ', v = ' + esc(state.cxV) : esc(state.cxPreset)));
@@ -80,7 +80,7 @@
     for (i = 0; i < pts.length; i++) {
       var c = VF.Cplx.crCheck(u, v, pts[i][0], pts[i][1]);
       if (!isFinite(c.ux + c.uy + c.vx + c.vy)) continue;
-      tested++; cr = c;
+      tested++; if (!cr) cr = c;                   /* show the first point: the one f(0.71 + 0.43i) above names */
       if (c.conformal) okc++;
     }
     var w0 = f({ re: 0.71, im: 0.43 });
@@ -108,9 +108,9 @@
     ctl.cxCustomChk = cchk.querySelector('input');
     panel.appendChild(field('', cchk));
     ctl.cxUVBox = mk('div', {}, []);
-    ctl.cxUIn = exprInput(state.cxU, function (v) { state.cxU = v; renderCplx(); });
+    ctl.cxUIn = exprInput(state.cxU, function (v) { state.cxU = v; renderCplx(); }, renderCplx);
     ctl.cxUVBox.appendChild(field('u = Re f', ctl.cxUIn));
-    ctl.cxVIn = exprInput(state.cxV, function (v) { state.cxV = v; renderCplx(); });
+    ctl.cxVIn = exprInput(state.cxV, function (v) { state.cxV = v; renderCplx(); }, renderCplx);
     ctl.cxUVBox.appendChild(field('v = Im f', ctl.cxVIn));
     panel.appendChild(ctl.cxUVBox);
     ctl.cxViewSel = select([{ v: 'color', label: 'domain colouring (input plane)' }, { v: 'grid', label: 'grid image (output plane)' }],

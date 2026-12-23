@@ -185,22 +185,36 @@
   }
 
   /* ---- Streamlines (RK4 on the normalized field = geometric field lines) --- */
+  /* the four stages are unrolled into scalars (no per-step closure or temp
+     arrays: this runs ~10⁵ times per frame); K1M keeps |F| at the start point */
+  var K1M = 0;
   function rk4dir(g, p, ds, t) {
-    function dir(q) {
-      var v = g(q[0], q[1], q[2], t);
-      var m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-      if (!(m > 1e-9) || !isFinite(m)) return null;
-      return [v[0] / m, v[1] / m, v[2] / m];
-    }
-    var k1 = dir(p); if (!k1) return null;
-    var k2 = dir([p[0] + 0.5 * ds * k1[0], p[1] + 0.5 * ds * k1[1], p[2] + 0.5 * ds * k1[2]]); if (!k2) return null;
-    var k3 = dir([p[0] + 0.5 * ds * k2[0], p[1] + 0.5 * ds * k2[1], p[2] + 0.5 * ds * k2[2]]); if (!k3) return null;
-    var k4 = dir([p[0] + ds * k3[0], p[1] + ds * k3[1], p[2] + ds * k3[2]]); if (!k4) return null;
+    var px = p[0], py = p[1], pz = p[2], hs = 0.5 * ds, s6 = ds / 6;
+    var v = g(px, py, pz, t);
+    var m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    K1M = m;
+    if (!(m > 1e-9) || !isFinite(m)) return null;
+    var ax = v[0] / m, ay = v[1] / m, az = v[2] / m;
+    v = g(px + hs * ax, py + hs * ay, pz + hs * az, t);
+    m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (!(m > 1e-9) || !isFinite(m)) return null;
+    var bx = v[0] / m, by = v[1] / m, bz = v[2] / m;
+    v = g(px + hs * bx, py + hs * by, pz + hs * bz, t);
+    m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (!(m > 1e-9) || !isFinite(m)) return null;
+    var cx = v[0] / m, cy = v[1] / m, cz = v[2] / m;
+    v = g(px + ds * cx, py + ds * cy, pz + ds * cz, t);
+    m = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    if (!(m > 1e-9) || !isFinite(m)) return null;
     return [
-      p[0] + ds / 6 * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]),
-      p[1] + ds / 6 * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]),
-      p[2] + ds / 6 * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2])
+      px + s6 * (ax + 2 * bx + 2 * cx + v[0] / m),
+      py + s6 * (ay + 2 * by + 2 * cy + v[1] / m),
+      pz + s6 * (az + 2 * bz + 2 * cz + v[2] / m)
     ];
+  }
+  function speedAt(g, p, t) {
+    var v = g(p[0], p[1], p[2], t);
+    return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
   }
 
   function inDomain(p, dom, pad) {
@@ -212,27 +226,27 @@
 
   function traceLine(vf, seed, dom, ds, maxSteps, t) {
     var g = vf.at;
-    var fwd = [seed.slice()], bwd = [];
+    /* each step already evaluates F at its start point, so |F| there is the
+       point's speed for free; only the last point of each half needs its own */
+    var fwd = [seed.slice()], bwd = [], fsp = [], bsp = [];
     var p = seed.slice(), s;
     for (s = 0; s < maxSteps; s++) {
       var q = rk4dir(g, p, ds, t);
+      fsp.push(K1M);
       if (!q || !inDomain(q, dom, ds)) break;
       fwd.push(q); p = q;
     }
+    if (fsp.length < fwd.length) fsp.push(speedAt(g, p, t));
     p = seed.slice();
     for (s = 0; s < maxSteps; s++) {
       var q2 = rk4dir(g, p, -ds, t);
+      if (s > 0) bsp.push(K1M);
       if (!q2 || !inDomain(q2, dom, ds)) break;
       bwd.push(q2); p = q2;
     }
-    bwd.reverse();
-    var pts = bwd.concat(fwd);
-    var speeds = [];
-    for (var i = 0; i < pts.length; i++) {
-      var v = g(pts[i][0], pts[i][1], pts[i][2], t);
-      speeds.push(Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
-    }
-    return { pts: pts, speeds: speeds };
+    if (bsp.length < bwd.length) bsp.push(speedAt(g, p, t));
+    bwd.reverse(); bsp.reverse();
+    return { pts: bwd.concat(fwd), speeds: bsp.concat(fsp) };
   }
 
   function streamlines(vf, seeds, dom, opts) {
@@ -266,7 +280,7 @@
   function lineIntegral(curveAt, fieldAt, t0, t1, N) {
     N = N || 500;
     var pts = [], integrand = [], hd = Math.max(1e-7, Math.abs(t1 - t0) * 1e-4), dt = (t1 - t0) / N, adt = Math.abs(dt);
-    var work = 0, arc = 0, unsigned = 0, lo = Infinity, hi = -Infinity, prevDot = 0, prevSpeed = 0;
+    var work = 0, arc = 0, unsigned = 0, lo = Infinity, hi = -Infinity, prevDot = 0, prevSpeed = 0, prevR = null, prevF = null;
     for (var i = 0; i <= N; i++) {
       var t = t0 + dt * i;
       var r = curveAt(t), rp1 = curveAt(t + hd), rm1 = curveAt(t - hd);
@@ -278,9 +292,17 @@
       if (isFinite(dot)) { if (dot < lo) lo = dot; if (dot > hi) hi = dot; }
       if (i > 0) {                    /* t1 < t0 reverses the work's sign, but length / unsigned stay ≥ 0 */
         if (isFinite(dot) && isFinite(prevDot)) { work += 0.5 * (dot + prevDot) * dt; unsigned += 0.5 * (Math.abs(dot) + Math.abs(prevDot)) * adt; }
+        else {                        /* ṙ undefined at a node (the curve ends there, like √t at 0): this panel by its chord, F̄·Δr */
+          var cw = 0.5 * ((F[0] + prevF[0]) * (r[0] - prevR[0]) + (F[1] + prevF[1]) * (r[1] - prevR[1]) + (F[2] + prevF[2]) * (r[2] - prevR[2]));
+          if (isFinite(cw)) { work += cw; unsigned += Math.abs(cw); }
+        }
         if (isFinite(speed) && isFinite(prevSpeed)) arc += 0.5 * (speed + prevSpeed) * adt;
+        else {
+          var cl = Math.sqrt((r[0] - prevR[0]) * (r[0] - prevR[0]) + (r[1] - prevR[1]) * (r[1] - prevR[1]) + (r[2] - prevR[2]) * (r[2] - prevR[2]));
+          if (isFinite(cl)) arc += cl;
+        }
       }
-      prevDot = dot; prevSpeed = speed;
+      prevDot = dot; prevSpeed = speed; prevR = r; prevF = F;
     }
     if (!isFinite(lo)) { lo = -1; hi = 1; }
     var r0 = curveAt(t0), r1 = curveAt(t1);

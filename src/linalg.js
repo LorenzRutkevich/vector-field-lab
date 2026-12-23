@@ -79,7 +79,7 @@
   /* ---- Matrix exponential: scaling & squaring + Taylor -------------------- */
   function expm(A) {
     var nrm = infNorm(A);
-    var s = nrm > 0 ? Math.max(0, Math.ceil(Math.log(nrm) / Math.LN2)) : 0;
+    var s = (nrm > 0 && isFinite(nrm)) ? Math.max(0, Math.ceil(Math.log(nrm) / Math.LN2)) : 0;   /* ‖A‖ = ∞ would square forever */
     var As = scale(A, 1 / Math.pow(2, s));      /* ||As|| <= ~1 */
     var term = ident(), result = ident();
     for (var k = 1; k <= 20; k++) {
@@ -114,6 +114,8 @@
     if (disc > deps) {                             /* one real, two complex */
       var sq = Math.sqrt(disc);
       var u = Math.cbrt(-q / 2 + sq), v = Math.cbrt(-q / 2 - sq);
+      /* the smaller cube root cancels (−q/2 ± sq ≈ 0 when |p|³ ≪ q²): take it from u·v = −p/3 */
+      if (Math.abs(u) >= Math.abs(v)) { if (u !== 0) v = -p / (3 * u); } else u = -p / (3 * v);
       var reC = shift - (u + v) / 2, imC = Math.sqrt(3) / 2 * (u - v);
       return [{ re: shift + u + v, im: 0 }, { re: reC, im: imC }, { re: reC, im: -imC }];
     } else if (disc < -deps) {                     /* three distinct real */
@@ -140,11 +142,41 @@
     var best = null, bestN = 0;
     for (var i = 0; i < 3; i++) { var nn = norm3(cands[i]); if (nn > bestN) { bestN = nn; best = cands[i]; } }
     var sc = Math.max(1e-9, maxAbs(A));
-    if (bestN < 1e-7 * sc) return null;            /* degenerate (>=2D eigenspace) */
+    if (bestN < 1e-7 * sc * sc) return null;       /* degenerate (>=2D eigenspace); row cross products scale like |A|² */
     return normalize3(best);
   }
 
-  /* full eigen-decomposition report */
+  /* All eigenvectors of a real eigenvalue: an orthonormal basis of the null
+     space of (A − λI), 1, 2 or 3 vectors. A repeated eigenvalue can own a plane
+     or all of space (identity, reflection, projection); eigenvector() above
+     only handles the 1-D case and used to report those as "degenerate". */
+  function eigenspace(A, lam) {
+    var N = [
+      [A[0][0] - lam, A[0][1], A[0][2]],
+      [A[1][0], A[1][1] - lam, A[1][2]],
+      [A[2][0], A[2][1], A[2][2] - lam]
+    ];
+    var sc = Math.max(1e-9, maxAbs(A)), i;
+    var cands = [cross(N[0], N[1]), cross(N[1], N[2]), cross(N[2], N[0])], best = null, bestN = 0;
+    for (i = 0; i < 3; i++) { var nn = norm3(cands[i]); if (nn > bestN) { bestN = nn; best = cands[i]; } }
+    if (bestN >= 1e-7 * sc * sc) return [positive(normalize3(best))];     /* rank 2: a line */
+    var r = null, rn = 0;
+    for (i = 0; i < 3; i++) { var ln = norm3(N[i]); if (ln > rn) { rn = ln; r = N[i]; } }
+    if (rn < 1e-7 * sc) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];          /* rank 0: everything */
+    /* rank 1: the plane perpendicular to the one independent row */
+    var ax = Math.abs(r[0]) <= Math.abs(r[1]) && Math.abs(r[0]) <= Math.abs(r[2]) ? [1, 0, 0] : (Math.abs(r[1]) <= Math.abs(r[2]) ? [0, 1, 0] : [0, 0, 1]);
+    var e1 = normalize3(cross(r, ax)), e2 = normalize3(cross(r, e1));
+    return [positive(e1), positive(e2)];
+  }
+  /* an eigenvector's sign is free: show the one whose largest component is positive */
+  function positive(v) {
+    var k = Math.abs(v[0]) >= Math.abs(v[1]) && Math.abs(v[0]) >= Math.abs(v[2]) ? 0 : (Math.abs(v[1]) >= Math.abs(v[2]) ? 1 : 2);
+    return v[k] < 0 ? [-v[0], -v[1], -v[2]] : v;
+  }
+
+  /* full eigen-decomposition report. vectors[i] belongs to values[i]; it is
+     null for a complex eigenvalue and for a repeated one that has run out of
+     independent eigenvectors (a defective matrix, e.g. a shear). */
   function eig(A) {
     var tr = trace(A);
     var m2 = (A[0][0] * A[1][1] - A[0][1] * A[1][0])
@@ -152,9 +184,15 @@
            + (A[1][1] * A[2][2] - A[1][2] * A[2][1]);
     var dt = det(A);
     var vals = solveCubic(-tr, m2, -dt);
-    var vecs = [];
-    for (var i = 0; i < vals.length; i++) {
-      vecs.push(Math.abs(vals[i].im) < 1e-8 ? eigenvector(A, vals[i].re) : null);
+    var vecs = [null, null, null], done = [false, false, false], tol = 1e-6 * maxAbs(A), i, j;   /* relative: diag(1, 2, 3)·10⁻⁸ has three DIFFERENT eigenvalues */
+    for (i = 0; i < vals.length; i++) {
+      if (done[i] || !(Math.abs(vals[i].im) < 1e-8)) continue;
+      var group = [i];                             /* the real eigenvalues equal to this one */
+      for (j = i + 1; j < vals.length; j++) if (!done[j] && Math.abs(vals[j].im) < 1e-8 && Math.abs(vals[j].re - vals[i].re) <= tol) group.push(j);
+      if (group.length === 1) { var ev1 = eigenvector(A, vals[i].re); vecs[i] = ev1 ? positive(ev1) : null; done[i] = true; continue; }
+      var lam = 0; for (j = 0; j < group.length; j++) lam += vals[group[j]].re / group.length;
+      var basis = eigenspace(A, lam);
+      for (j = 0; j < group.length; j++) { vecs[group[j]] = j < basis.length ? basis[j] : null; done[group[j]] = true; }
     }
     return { values: vals, vectors: vecs };
   }

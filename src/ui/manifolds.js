@@ -62,7 +62,8 @@
     setError(null);
     var c = [P.compile(ex[0]), P.compile(ex[1]), P.compile(ex[2])];
     var fns = [c[0].fn, c[1].fn, c[2].fn], asts = [c[0].ast, c[1].ast, c[2].ast];
-    var grid = VF.Manifolds.surfaceGrid(fns, state.mu0, state.mu1, state.mv0, state.mv1, state.mSurfRes);
+    /* ordered bounds: a reversed range (u1 < u0) would make du·dv, hence area and ∮K dA, negative */
+    var grid = VF.Manifolds.surfaceGrid(fns, Math.min(state.mu0, state.mu1), Math.max(state.mu0, state.mu1), Math.min(state.mv0, state.mv1), Math.max(state.mv0, state.mv1), state.mSurfRes);
     var local = VF.Manifolds.surfaceLocal(asts, fns, state.mpu, state.mpv);
     cur.manifold = { kind: 'surface', fns: fns, asts: asts, grid: grid, local: local };
     renderManifold(); updateManifoldReadout();
@@ -93,6 +94,7 @@
     return mf.snap;
   }
   function mLevelPointMoved() {
+    if (state.mode !== 'manifolds' || state.manifoldKind !== 'levelset') return;
     if (state.mShowLvlTangent || state.mShowLvlNormal) renderManifold();
     else viz.setPointMarker([state.mgx, state.mgy, state.mgz], 0xffe066, state.R * 0.03);
     updateManifoldReadout();
@@ -149,13 +151,15 @@
   }
   function mSurfaceReadout(mf) {
     var l = mf.local, g = mf.grid;
+    function z0(v, s) { return Math.abs(v) < 1e-12 * s ? 0 : v; }   /* AD round-off (F = -2.78e-17 on an orthogonal patch) reads as 0 */
+    var sI = Math.abs(l.E) + Math.abs(l.G), sII = Math.abs(l.L) + Math.abs(l.M) + Math.abs(l.N), sk = Math.abs(l.k1) + Math.abs(l.k2);
     var cls = l.K > 1e-3 ? 'elliptic (K > 0, bowl-like)' : (l.K < -1e-3 ? 'hyperbolic (K < 0, saddle-like)' : (Math.abs(l.k1) + Math.abs(l.k2) > 1e-2 ? 'parabolic (K = 0, one curvature)' : 'planar'));
     var html = '<div class="ro-line"><span>φ(u,v)</span><b>' + vrow(l.phi) + '</b></div>';
     html += '<div class="ro-sub">' + T('Tangent vectors') + ' φ_u, φ_v ' + (l.adOK ? '' : T('(finite-diff)')) + '</div><div class="ro-vec">' + vrow(l.pu) + '<br>' + vrow(l.pv) + '</div>';
     html += '<div class="ro-sub">' + T('Unit normal n') + '</div><div class="ro-vec">' + vrow(l.n) + '</div>';
-    html += '<div class="ro-sub">' + T('First fundamental form') + ' &nbsp;E, F, G</div><div class="ro-vec">' + fmt(l.E) + ',&nbsp; ' + fmt(l.F) + ',&nbsp; ' + fmt(l.G) + '</div>';
-    html += '<div class="ro-sub">' + T('Second fundamental form') + ' &nbsp;L, M, N</div><div class="ro-vec">' + fmt(l.L) + ',&nbsp; ' + fmt(l.M) + ',&nbsp; ' + fmt(l.N) + '</div>';
-    html += '<div class="ro-line"><span>' + T('Gaussian K') + '</span><b>' + fmt(l.K) + '</b><span>' + T('mean H') + '</span><b>' + fmt(l.H) + '</b></div>';
+    html += '<div class="ro-sub">' + T('First fundamental form') + ' &nbsp;E, F, G</div><div class="ro-vec">' + fmt(l.E) + ',&nbsp; ' + fmt(z0(l.F, sI)) + ',&nbsp; ' + fmt(l.G) + '</div>';
+    html += '<div class="ro-sub">' + T('Second fundamental form') + ' &nbsp;L, M, N</div><div class="ro-vec">' + fmt(z0(l.L, sII)) + ',&nbsp; ' + fmt(z0(l.M, sII)) + ',&nbsp; ' + fmt(z0(l.N, sII)) + '</div>';
+    html += '<div class="ro-line"><span>' + T('Gaussian K') + '</span><b>' + fmt(z0(l.K, sk * sk)) + '</b><span>' + T('mean H') + '</span><b>' + fmt(z0(l.H, sk)) + '</b></div>';
     html += '<div class="ro-line"><span>' + T('principal κ₁, κ₂') + '</span><b>' + fmt(l.k1) + ',&nbsp; ' + fmt(l.k2) + '</b></div>';
     if (l.singular) html += '<div class="hint-bad">' + T('φ_u × φ_v = 0 here: the parametrization is singular at this point (e.g. a pole), so K, H and the point type cannot be read off in these coordinates.') + '</div>';
     else html += '<div class="hint-good">' + T('Point is') + ' <b>' + T(cls) + '</b>.</div>';
@@ -173,7 +177,7 @@
     /* first-order distance to g = c is |g − c| / |∇g| */
     var onSurf = Math.abs(gval - state.mLevel) < 0.03 * state.R * gn || Math.abs(gval - state.mLevel) < 1e-9;
     var critAtLevel = false;
-    for (var i = 0; i < mf.crit.length; i++) { var cp = mf.crit[i]; if (Math.abs(mf.fn(cp[0], cp[1], cp[2], 0) - state.mLevel) < 0.15) critAtLevel = true; }
+    for (var i = 0; i < mf.crit.length; i++) { var cp = mf.crit[i]; if (Math.abs(mf.fn(cp[0], cp[1], cp[2], 0) - state.mLevel) < 1e-4 * (1 + Math.abs(state.mLevel))) critAtLevel = true; }
     var html = '<div class="ro-line"><span>' + T('level c') + '</span><b>' + fmt(state.mLevel) + '</b></div>';
     html += '<div class="ro-sub">' + T('At P') + ' = (' + fmt(gx) + ', ' + fmt(gy) + ', ' + fmt(gz) + ')</div>';
     html += '<div class="ro-line"><span>g(P)</span><b>' + fmt(gval) + '</b>' + (onSurf ? '<span class="shown">' + T('on the surface') + '</span>' : '') + '</div>';
@@ -278,7 +282,7 @@
     ctl.mCurveGroup.appendChild(field('t from … to', mk('div', { 'class': 'axis-row' }, [ctl.mct0i, ctl.mct1i])));
     ctl.mCurvePlay = button('▶ Play', 'wide', function () { toggleMCurve(); });
     ctl.mCurveGroup.appendChild(ctl.mCurvePlay);
-    var mtv = sliderCtl(state.mct0, state.mct1, 0.01, state.mctval, function (v) { state.mctval = v; renderManifold(); updateManifoldReadout(); });
+    var mtv = sliderCtl(Math.min(state.mct0, state.mct1), Math.max(state.mct0, state.mct1), 0.01, state.mctval, function (v) { state.mctval = v; renderManifold(); updateManifoldReadout(); });
     ctl.mctvalSlider = mtv.input; ctl.mctvalVal = mtv.out;
     ctl.mCurveGroup.appendChild(field('point t', mtv.node));
     ctl.mCurveGroup.appendChild(field('', checkbox('Curve', state.mShowCurve, function (v) { state.mShowCurve = v; renderManifold(); })));

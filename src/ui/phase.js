@@ -27,12 +27,21 @@
     { name: 'anharmonic', a: '-x^3', xr: 3, vr: 3.5, energy: true, x0: 2, v0: 0, desc: 'Purely quartic well ẍ = −x³: nonlinear, amplitude-dependent period.' },
     { name: 'damped SHO', a: '-x - 0.35*v', xr: 4, vr: 4, energy: false, x0: 3.5, v0: 0, desc: 'ẍ = −x − 0.35 v: a stable spiral (under-damped decay to the origin).' }
   ];
+  /* does a(x, v, t) depend on t?  The text test alone misses implicit products
+     (0.7t, xt), so the compiled function is probed as well */
+  function phaseTimeDep(fn) {
+    for (var i = 0; i < 8; i++) {
+      var a0 = fn(0.37 * i - 1.3, 0.53 * i - 1.7, 0, 0.3), a1 = fn(0.37 * i - 1.3, 0.53 * i - 1.7, 0, 1.7 + i);
+      if (a0 !== a1 && (a0 === a0 || a1 === a1)) return true;
+    }
+    return false;
+  }
   function phaseCompile() {
     var c = pcompile(state.dynA);
     markInput(ctl.dynA, c.ok);
     if (!c.ok) { setError('a(x,v): ' + c.err); cur.phase = null; return false; }
     setError(null);
-    cur.phase = { ok: true, acc: function (x, v, t) { return c.fn(x, v, 0, t); } };
+    cur.phase = { ok: true, src: state.dynA, driven: /\bt\b/.test(state.dynA) || phaseTimeDep(c.fn), acc: function (x, v, t) { return c.fn(x, v, 0, t); } };
     phaseResetLive();
     return true;
   }
@@ -52,11 +61,20 @@
   var phaseTimer = null;
   function requestPhase() { if (phaseTimer) clearTimeout(phaseTimer); phaseTimer = setTimeout(phaseParse, 240); }
 
-  function renderPhaseView() {
-    if (state.mode !== 'phase' || !cur.phase || !cur.phase.ok) return;
-    var acc = cur.phase.acc, Xr = state.dynXr, Vr = state.dynVr, t = state.dynT, i;
-    var curves = [], arrows = [], markers = [], hlines = [];
-    var faintArrow = isLight() ? 0xa9b4c8 : 0x3a4661;
+  /* Everything in the picture that does not move while the particle runs:
+     direction field, energy contours, sample trajectories, the orbit through
+     the start point and the fixed points. For an autonomous system these only
+     change with the controls, so they are computed once and reused every frame
+     (they were 3 to 15 ms of work per frame); a driven system depends on t and
+     is recomputed as before. */
+  var phaseStill = null;
+  function phaseStillParts() {
+    var acc = cur.phase.acc, Xr = state.dynXr, Vr = state.dynVr, t = state.dynT, driven = cur.phase.driven, i;
+    var key = [cur.phase.src, Xr, Vr, state.dynX0, state.dynV0, +!!state.dynShowField, +!!state.dynShowEnergy, +!!state.dynShowTraj, +!!state.dynShowFixed,
+      isLight() ? 'l' : 'd', driven ? t : ''].join('|');
+    if (phaseStill && phaseStill.key === key && phaseStill.acc === acc) return phaseStill;
+    var curves = [], arrows = [], fps = [];
+    var faintArrow = K.ref('faint');
     if (state.dynShowField) {
       var nx = 15, nv = 11, fld = VF.Dyn.field(acc, -Xr, Xr, -Vr, Vr, nx, nv, t);
       var alen = Math.min(2 * Xr / nx, 2 * Vr / nv) * 0.5;
@@ -78,18 +96,28 @@
     }
     /* orbit through the IC: exact for autonomous systems; for a driven system the
        frozen-t curve would be misleading, so there the live trail tells the story */
-    var driven = /\bt\b/.test(state.dynA);
     if (!driven) {
       var trajF = VF.Dyn.trajectory(acc, state.dynX0, state.dynV0, 0.02, 1600, t);
       var trajB = VF.Dyn.trajectory(acc, state.dynX0, state.dynV0, -0.02, 1600, t);
       curves.push({ pts: clipPhase(trajB.reverse().concat(trajF), Xr, Vr), color: 0x4cc9f0, op: 0.95 });
     }
+    if (state.dynShowFixed) fps = VF.Dyn.fixedPoints(acc, -Xr, Xr, t);
+    for (i = 0; i < curves.length; i++) curves[i].still = true;   /* never touched again: the renderer may keep their geometry */
+    phaseStill = { key: key, acc: acc, curves: curves, arrows: arrows, fps: fps };
+    return phaseStill;
+  }
+
+  function renderPhaseView() {
+    if (state.mode !== 'phase' || !cur.phase || !cur.phase.ok) return;
+    var Xr = state.dynXr, Vr = state.dynVr, t = state.dynT, i;
+    var still = phaseStillParts(), driven = cur.phase.driven;
+    var curves = still.curves.slice(), arrows = still.arrows, markers = [], hlines = [];
     markers.push({ x: state.dynX0, y: state.dynV0, color: 0xffe066, r: 0.02 });
     var live = cur.phase.live;
     if (live && live.trail.length > 1) curves.push({ pts: clipPhase(live.trail, Xr, Vr), color: 0xff5cc8, op: 0.95 });
     if (live && state.dynPlaying) markers.push({ x: live.x, y: live.v, color: 0xff5cc8, r: 0.022 });
-    var fps = [];
-    if (state.dynShowFixed) { fps = VF.Dyn.fixedPoints(acc, -Xr, Xr, t); for (i = 0; i < fps.length; i++) markers.push({ x: fps[i].x, y: 0, color: fpColor(fps[i].type), r: 0.024 }); }
+    var fps = still.fps;
+    for (i = 0; i < fps.length; i++) markers.push({ x: fps[i].x, y: 0, color: fpColor(fps[i].type), r: 0.024 });
     viz.set2DRange(6.2);
     viz.render2D({ xr: [-Xr, Xr], yr: [-Vr, Vr], xlabel: 'x', ylabel: 'v', curves: curves, arrows: arrows, markers: markers, hlines: hlines });
     setFormula(T('Phase space') + ' &nbsp; ẋ = v, &nbsp; v̇ = <b>' + esc(state.dynA) + '</b>');
@@ -170,7 +198,9 @@
 
   K.lab({
     key: 'phase', label: 'Phase', flat: true, panel: buildPhasePanel,
-    enter: function () { viz._render2D = renderPhaseView; phaseParse(); },
+    /* same a(x, v, t) as compiled: just redraw, so a tab round trip or a theme /
+       language switch does not throw the running particle back to its start */
+    enter: function () { viz._render2D = renderPhaseView; if (cur.phase && cur.phase.ok && cur.phase.src === state.dynA) renderPhaseView(); else phaseParse(); },
     togglePlay: togglePhasePlay,
     frame: function () {
       if (!(state.dynPlaying && cur.phase && cur.phase.ok && cur.phase.live)) return;

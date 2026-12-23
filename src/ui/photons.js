@@ -278,7 +278,7 @@
     compton: [
       { name: 'X-rays (Mo-Kα, 71 pm)', lam: 71e-12, th: 90, desc: 'Compton\'s own experiment (1923): Mo-Kα X-rays on graphite, observed at 90°. The shift is λ_C = 2.43 pm, only 3.4 % of λ, but clearly resolved by a crystal spectrometer next to the unshifted line.' },
       { name: 'back-scattering', lam: 71e-12, th: 180, desc: 'At θ = 180° the photon bounces straight back: Δλ = 2λ_C = 4.85 pm, the largest possible shift, and the electron recoils forward with the maximum energy (the Compton edge in γ spectra).' },
-      { name: 'γ-rays (Cs-137, 662 keV)', lam: HC_EVNM / 661657 * 1e-9, th: 60, desc: 'A 662 keV γ photon from Cs-137 has λ = 1.87 pm < λ_C: now the shift is larger than λ itself and the electron takes most of the energy. Compton scattering dominates γ absorption in matter.' },
+      { name: 'γ-rays (Cs-137, 662 keV)', lam: HC_EVNM / 661657 * 1e-9, th: 120, desc: 'A 662 keV γ photon from Cs-137 has λ = 1.87 pm < λ_C: now the shift is larger than λ itself and the electron takes most of the energy. Compton scattering dominates γ absorption in matter.' },
       { name: 'E = m_e c²', lam: LAMC, th: 90, desc: 'A photon whose energy equals the electron rest energy (511 keV, λ = λ_C, as from e⁺e⁻ annihilation). At 90° it keeps exactly half its energy: E′ = E/2.' },
       { name: 'grazing (10°)', lam: 71e-12, th: 10, desc: 'Small angles barely change the photon: Δλ ∝ θ²/2. The electron is kicked almost sideways (φ close to 90°) with little energy.' }
     ],
@@ -513,7 +513,7 @@
    * ====================================================================== */
   var LAY = null, GR1 = null, GR2 = null, GRS = null;
   function layout() {
-    var W = OV.W, H = OV.H, top = 64, bot = 48, wide = W >= 940;
+    var W = OV.W, H = OV.H, top = OV.topInset(64), bot = 48, wide = W >= 940;
     var sc, g1, g2, f = S.view === 'bb' ? 0.56 : 0.5;
     if (wide) {
       var gw = Math.max(300, Math.min(420, W * 0.33)), avail = H - top - bot - 12;
@@ -972,6 +972,7 @@
     var tau = S.cT % CYC, Lin = 22, Lout = Lin * r.lp / S.cLam, amp = 13;
     var half = 3.2 * Lin, halfO = Math.max(3.2 * Lin, 2.6 * Lout);
     var startX = sc.x + 20 + half;
+    insideClip(sc);                                    /* long wave packets must not run out of the card */
     if (tau < 1) {
       var hx = startX + (cx - half * 0.2 - startX) * tau;
       packet(hx, cy, 0, Lin, half, amp + 5, rgba([0.3, 0.8, 0.95], 0.18), 7, -tau * 30);
@@ -989,8 +990,9 @@
       OV.dot(ex, ey, 8, c.light ? '#2f855a' : '#46d19e', c.bg);
       OV.text('e⁻', ex + 12, ey + 12, cE, 13, 'left', 'middle', '700');
       ctx.globalAlpha = 1;
-      if (f < 0.25) { ctx.beginPath(); ctx.arc(cx, cy, 6 + 40 * f, 0, 2 * Math.PI); ctx.strokeStyle = rgba([1, 1, 1], (0.25 - f) * 2.4); ctx.lineWidth = 2; ctx.stroke(); }
+      if (f < 0.25) { ctx.beginPath(); ctx.arc(cx, cy, 6 + 40 * f, 0, 2 * Math.PI); ctx.strokeStyle = rgba(c.light ? [0.2, 0.25, 0.35] : [1, 1, 1], (0.25 - f) * 2.4); ctx.lineWidth = 2; ctx.stroke(); }
     }
+    ctx.restore();
     /* drag handle at the end of the scattered direction */
     OV.dot(cx + sx * R, cy + sy * R, 7, cOut, c.bg);
     /* labels */
@@ -1231,8 +1233,9 @@
       hlines: [{ y: 1, color: c.good, dash: [4, 4] }], legendAt: [0.98, 0.04], padL: 38
     });
   }
+  var pumpAx = 0;                                    /* W axis range held while the pump is dragged (cf. frozenAx) */
   function drawPumpPlots() {
-    var c = OV.col(), wt = wTh(S.sys), xmax = niceUp(Math.max(4.5 * wt, 1.12 * S.pump)), other = S.sys === 'four' ? 'three' : 'four';
+    var c = OV.col(), wt = wTh(S.sys), xmax = pumpAx || niceUp(Math.max(4.5 * wt, 1.12 * S.pump)), other = S.sys === 'four' ? 'three' : 'four';
     var cv = pumpCurves(S.sys, xmax), co = pumpCurves(other, xmax), st = steady(S.sys, S.pump), lc = laserCol(1);
     var Pnow = S.y[4] / LP.t0 / pRef(S.sys);
     var pmax = 0, i; for (i = 0; i < cv.P.length; i++) pmax = Math.max(pmax, cv.P[i][1]);
@@ -1401,7 +1404,7 @@
         if (inRect(LAY.g2, x, y)) { drag = 'thg'; pointer.move(x, y); return true; }
         if (inRect(LAY.sc, x, y)) { drag = 'th'; pointer.move(x, y); return true; }
       }
-      if (v === 'laser' && (inRect(LAY.g1, x, y) || inRect(LAY.g2, x, y))) { drag = 'pump'; pointer.move(x, y); return true; }
+      if (v === 'laser' && (inRect(LAY.g1, x, y) || inRect(LAY.g2, x, y))) { drag = inRect(LAY.g1, x, y) ? 'pump' : 'pump2'; pumpAx = GR1.iX(GR1.x1); pointer.move(x, y); return true; }
       return false;
     },
     move: function (x, y) {
@@ -1414,9 +1417,9 @@
       else if (drag === 'nu') { var nu = GR2.iX(x) * 1e14; if (nu > 0) setLam(C0 / nu * 1e9); }
       else if (drag === 'th') { var G = comptonGeo(); setTh(Math.abs(Math.atan2(-(y - G.cy), x - G.cx)) / DEG); }
       else if (drag === 'thg') setTh(GR2.iX(x));
-      else if (drag === 'pump') { var w = GR1.iX(x); if (w > 0) setPump(w); }
+      else if (drag === 'pump' || drag === 'pump2') { var w = (drag === 'pump2' ? GR2 : GR1).iX(x); if (w > 0) setPump(w); }
     },
-    up: function () { drag = null; if (frozenAx) { frozenAx = null; render(); } },
+    up: function () { drag = null; if (frozenAx || pumpAx) { frozenAx = null; pumpAx = 0; render(); } },
     hover: function (x, y) {
       if (!LAY) return 'default';
       var v = S.view;
@@ -1567,7 +1570,10 @@
     ctl.lqPlay.textContent = S.playing ? T('❚❚ Pause') : T('▶ Animate');
     ctl.lqPlay.classList.toggle('active', S.playing);
   }
-  function togglePlay() { S.playing = !S.playing; syncPlay(); render(); }
+  function togglePlay() {
+    if (S.view === 'bb') return;       /* nothing moves in the black-body view (its button is hidden): Space must not pause the next view unseen */
+    S.playing = !S.playing; syncPlay(); render();
+  }
 
   K.lab({
     key: 'photons', label: 'Light quanta', flat: true, canvas: true,
@@ -1609,6 +1615,8 @@
     ok('Light quanta: visible fraction of σT⁴ (Sun) = π∫₃₈₀⁷⁸⁰B_λ dλ / σT⁴, bands sum to 1', Math.abs(bs.vis / sv - 1) < 1e-3 && approx(bs.uv + bs.vis + bs.ir, 1, 1e-9));
     ok('Light quanta: stopping voltage 400 nm on Cs = 0.96 V ± 0.02', Math.abs(eMax(400, 2.14) - 0.96) < 0.02 && collected(-eMax(400, 2.14) - 1e-6, eMax(400, 2.14)) === 0 && collected(0, 1) === 1);
     ok('Light quanta: Compton Δλ(90°) = 2.426 pm, E′(90°) = E/2 for E = m_e c²', approx(compton(71e-12, Math.PI / 2).dl * 1e12, 2.426, 0.001) && approx(compton(LAMC, Math.PI / 2).Ep / compton(LAMC, Math.PI / 2).E, 0.5, 1e-9));
+    var cs = PRESETS.compton[2], cc = compton(cs.lam, cs.th * DEG);
+    ok('Light quanta: Cs-137 preset agrees with its text (Δλ > λ, the electron takes more than half of E)', cc.dl > cs.lam && cc.Ep < 0.5 * cc.E);
     /* four-level laser: threshold from the time-integrated rate equations (small-signal
        gain B(n₂ − n₁) − 1/t₀ of the non-lasing state, bisection in W) vs the closed form,
        and clamping of the inversion at 1/(B t₀) above threshold */

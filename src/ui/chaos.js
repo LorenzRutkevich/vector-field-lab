@@ -38,10 +38,10 @@
       curves.push({ pts: [[0, 0], [t1.x1, t1.y1], [t1.x2, t1.y2]], color: 0x4cc9f0, op: 1 });
       markers.push({ x: t1.x1, y: t1.y1, color: 0x4cc9f0, r: 0.016 });
       markers.push({ x: t1.x2, y: t1.y2, color: 0x4cc9f0, r: 0.02 });
-      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves, markers: markers });
+      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves, markers: markers, equal: true });   /* rigid rods keep their length */
     } else {
       viz.render2D({
-        xr: [-Math.PI, Math.PI], yr: [-4, 4], xlabel: 'θ₂', ylabel: 'ω₂',
+        xr: [-Math.PI, Math.PI], yr: [-5, 5], xlabel: 'θ₂', ylabel: 'ω₂',   /* |ω₂| ≤ √24 on the section (T ≤ 6 at θ₁ = 0) */
         dots: [{ pts: dp.poinc, color: 0xffd166, size: 3 }]
       });
     }

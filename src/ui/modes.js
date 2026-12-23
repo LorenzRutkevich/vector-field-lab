@@ -110,8 +110,8 @@
         if (state.mdEnds === 'fixed') { gp.push([0, 0]); gm.push([0, 0]); }
         for (i = 0; i < n; i++) { gp.push([i + 1, md.u0[i]]); gm.push([i + 1, -md.u0[i]]); }
         if (state.mdEnds === 'fixed') { gp.push([n + 1, 0]); gm.push([n + 1, 0]); }
-        curves2.push({ pts: gp, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.4 });
-        curves2.push({ pts: gm, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.4 });
+        curves2.push({ pts: gp, color: K.ref('ref'), op: 0.4 });
+        curves2.push({ pts: gm, color: K.ref('ref'), op: 0.4 });
       }
       curves2.push({ pts: pts, color: 0x4cc9f0, op: 0.95 });
       for (i = 0; i < n; i++) {
@@ -120,7 +120,7 @@
       }
       viz.render2D({ xr: [0, n + 1], yr: [-ym, ym], xlabel: T('mass #'), ylabel: 'u', curves: curves2, markers: markers2, hlines: [{ y: 0, op: 0.35 }] });
       setFormula(T('Small oscillations') + ' &nbsp; M·ü = −K·u &nbsp;·&nbsp; (K − ω²M)·φ = 0');
-      setStats('t = ' + fmt(state.mdT) + ' · N = ' + n + ' · E = ' + fmt(ev.E) + ' (' + T('conserved') + ')');
+      setStats('t = ' + fmt(state.mdT) + ' · N = ' + n + ' · E = ' + fmt(ev.E > 1e-24 ? ev.E : 0) + ' (' + T('conserved') + ')');   /* a pure zero mode: rounding residue, not energy */
     }
     mdSpectrumDraw();
     mdReadout();

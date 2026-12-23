@@ -244,7 +244,7 @@
       if (tk.type === 'ident') {
         var name = tk.value; next();
         /* a variable / constant before "(" is an implicit product: x(x+1) */
-        var isValue = VARSET[name] || name === 'u' || name === 'v' || PSEUDOSET[name] ||
+        var isValue = VARSET[name] === 1 || name === 'u' || name === 'v' || PSEUDOSET[name] === 1 ||
           Object.prototype.hasOwnProperty.call(CONSTS, name) || /^[xyzt]+$/.test(name);
         if (peek().type === 'lparen' && !isValue) {
           if (!Object.prototype.hasOwnProperty.call(ARITY, name)) err("Unknown function '" + name + "'", tk);
@@ -267,10 +267,10 @@
             err("'cases' expects cond1, value1, …, otherwise (an odd number of arguments ≥ 3)", tk);
           return calln(name, args);
         }
-        if (VARSET[name]) return vnode(name);
+        if (VARSET[name] === 1) return vnode(name);
         if (name === 'u') return vnode('x');      /* surface parameters: u = x-slot, v = y-slot */
         if (name === 'v') return vnode('y');
-        if (PSEUDOSET[name]) return pseudoAST(name);
+        if (PSEUDOSET[name] === 1) return pseudoAST(name);
         if (Object.prototype.hasOwnProperty.call(CONSTS, name)) return num(CONSTS[name]);
         if (/^[xyzt]+$/.test(name)) {             /* juxtaposed coords: xyz -> x*y*z */
           /* an exponent binds to the LAST letter only (math convention):

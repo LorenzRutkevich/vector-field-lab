@@ -49,8 +49,8 @@
     /* canvas labels */
     'normal': 'Lot',
     'evanescent': 'evaneszent',
-    'No common tangent below: the wavelets lag behind the point sweeping along the surface → no refracted wave (total reflection).':
-      'Unten keine gemeinsame Tangente: Die Elementarwellen hinken dem Auftreffpunkt hinterher → keine gebrochene Welle (Totalreflexion).',
+    'No common tangent below: the wavelets outrun the point sweeping along the surface → no refracted wave (total reflection).':
+      'Unten keine gemeinsame Tangente: Die Elementarwellen laufen dem Auftreffpunkt davon → keine gebrochene Welle (Totalreflexion).',
     'The common tangent (envelope) of the wavelets is the refracted wavefront.': 'Die gemeinsame Tangente (Einhüllende) der Elementarwellen ist die gebrochene Wellenfront.',
     'wavelets: radius v·Δt, v = c/n': 'Elementarwellen: Radius v·Δt, v = c/n',
     'Reflectance R and transmittance T': 'Reflexionsgrad R und Transmissionsgrad T',
@@ -77,6 +77,7 @@
     'Fermat: light travels the path of least time': 'Fermat: Licht nimmt den Weg kürzester Laufzeit',
     'drag A, B or the yellow point P': 'A, B oder den gelben Punkt P ziehen',
     'race photons': 'Photonen-Wettlauf',
+    'Space': 'Leertaste',
     'Snell': 'Snellius',
     's-pol: E ⊥ plane of incidence': 's-Pol.: E ⊥ Einfallsebene',
     'p-pol: E ∥ plane of incidence': 'p-Pol.: E ∥ Einfallsebene',
@@ -400,25 +401,26 @@
     /* the "current" front reaches the interface at x_hit = X0 + v1·t/sinθ; loop over the scene */
     var X0 = -half, period = (2 * half) * s1 / v1 + 6;
     var tt = ((S.hT % period) + period) % period;
-    var xHit = X0 + v1 * tt / Math.max(s1, 1e-3);
-    /* incident fronts: p·d = const with d = (s1, −c1); draw several, spaced λ₁ */
+    /* p·d on the current front (d = direction of propagation); it stays finite at normal incidence, x_hit = d0/sinθ does not */
+    var d0 = X0 * s1 + v1 * tt, xHit = d0 / s1;
     var lamCol = O.lambdaCss(S.lam), lamDim = O.lambdaCss(S.lam, 0.45), k;
-    ctx.save(); ctx.beginPath(); ctx.rect(sc.x, sc.y, sc.w, sc.h); ctx.clip();
-    var d0 = xHit * s1;                                   /* p·d on the current front */
-    for (k = 0; k <= 14; k++) {
-      var dd = d0 - k * lam1;                            /* fronts behind (k>0) and ahead (k<0) */
-      /* front line in medium 1: points with x s1 − y c1 = dd, y ≥ 0 → x from dd/s1 (y=0) */
-      var xa = dd / Math.max(s1, 1e-4), xb = (dd + half * c1) / Math.max(s1, 1e-4);
-      var p0 = toPx(xa, 0), p1 = toPx(xb, half);
-      if (s1 < 1e-3) { p0 = toPx(-half, -dd / c1); p1 = toPx(half, -dd / c1); if (-dd / c1 < 0) continue; }
-      OV.line(p0[0], p0[1], p1[0], p1[1], k === 0 ? lamCol : lamDim, k === 0 ? 3 : 1.5);
+    /* the piece of the front p·(nx, ny) = D on one side of the interface (up: y ≥ 0) */
+    function front(nx, ny, D, up, color, width, dash) {
+      var L = 2 * half, a = [D * nx - ny * L, D * ny + nx * L], b = [D * nx + ny * L, D * ny - nx * L], sg = up ? 1 : -1, t;
+      if (a[1] * sg < 0 && b[1] * sg < 0) return;
+      if (a[1] * sg < 0) { t = a[1] / (a[1] - b[1]); a = [a[0] + t * (b[0] - a[0]), 0]; }
+      else if (b[1] * sg < 0) { t = b[1] / (b[1] - a[1]); b = [b[0] + t * (a[0] - b[0]), 0]; }
+      a = toPx(a[0], a[1]); b = toPx(b[0], b[1]);
+      OV.line(a[0], a[1], b[0], b[1], color, width, dash);
     }
+    ctx.save(); ctx.beginPath(); ctx.rect(sc.x, sc.y, sc.w, sc.h); ctx.clip();
+    /* incident fronts: p·d = const with d = (s1, −c1); draw several, spaced λ₁, behind the current one */
+    for (k = 0; k <= 14; k++) front(s1, -c1, d0 - k * lam1, true, k === 0 ? lamCol : lamDim, k === 0 ? 3 : 1.5);
     /* wavelets: from interface points already hit, radius v2·(t − t_hit) below, v1·(…) above */
     var nW = 9, xs = [];
     for (k = 0; k < nW; k++) xs.push(-half * 0.55 + k * (half * 1.1) / (nW - 1));
     for (k = 0; k < xs.length; k++) {
-      var xk = xs[k]; if (xk > xHit) continue;
-      var dt = (xHit - xk) * s1 / v1, pc = toPx(xk, 0);
+      var xk = xs[k], dt = (d0 - xk * s1) / v1, pc = toPx(xk, 0); if (dt < 0) continue;
       var r2 = v2 * dt * LAY.ppl, r1 = v1 * dt * LAY.ppl;
       ctx.beginPath(); ctx.arc(pc[0], pc[1], r2, 0, Math.PI); ctx.strokeStyle = c.accent2; ctx.globalAlpha = 0.7; ctx.lineWidth = 1.4; ctx.stroke();
       ctx.beginPath(); ctx.arc(pc[0], pc[1], r1, Math.PI, 2 * Math.PI); ctx.strokeStyle = c.warn; ctx.globalAlpha = 0.45; ctx.stroke();
@@ -426,26 +428,14 @@
       OV.dot(pc[0], pc[1], 3, c.text);
     }
     /* envelopes = refracted and reflected fronts: p·d2 = v2·(t − t0), p·dr = v1·(t − t0) */
-    var pH = toPx(xHit, 0);
     if (!tir) {
       var s2 = Math.sin(th2), c2 = Math.cos(th2);
-      for (k = 0; k <= 14; k++) {
-        var D2 = xHit * s2 - k * lam2;                   /* fronts behind the current one */
-        var qa = toPx(D2 / Math.max(s2, 1e-4), 0), qb = toPx((D2 - half * c2) / Math.max(s2, 1e-4), -half);
-        if (s2 < 1e-3) { if (k === 0) continue; qa = toPx(-half, -k * lam2); qb = toPx(half, -k * lam2); }
-        OV.line(qa[0], qa[1], qb[0], qb[1], k === 0 ? c.accent2 : O.lambdaCss(S.lam, 0.4), k === 0 ? 3 : 1.5);
-      }
+      for (k = 0; k <= 14; k++) front(s2, -c2, d0 * v2 / v1 - k * lam2, false, k === 0 ? c.accent2 : O.lambdaCss(S.lam, 0.4), k === 0 ? 3 : 1.5);
     }
-    for (k = 0; k <= 14; k++) {
-      var Dr = xHit * s1 - k * lam1;
-      var ra = toPx(Dr / Math.max(s1, 1e-4), 0), rb = toPx((Dr + half * c1) / Math.max(s1, 1e-4), -(-half));
-      /* reflected fronts: x s1 + y c1 = Dr, y ≥ 0 */
-      rb = toPx((Dr - half * c1) / Math.max(s1, 1e-4), half);
-      if (k === 0) OV.line(ra[0], ra[1], rb[0], rb[1], c.warn, 2.4, [7, 5]);
-    }
+    front(s1, c1, d0, true, c.warn, 2.4, [7, 5]);
+    if (isFinite(xHit)) { var pH = toPx(xHit, 0); OV.dot(pH[0], pH[1], 5, c.pink, c.bg); }
     ctx.restore();
-    OV.dot(pH[0], pH[1], 5, c.pink, c.bg);
-    var msg = tir ? T('No common tangent below: the wavelets lag behind the point sweeping along the surface → no refracted wave (total reflection).')
+    var msg = tir ? T('No common tangent below: the wavelets outrun the point sweeping along the surface → no refracted wave (total reflection).')
                   : T('The common tangent (envelope) of the wavelets is the refracted wavefront.');
     OV.note(msg, sc.x + sc.w / 2, sc.y + sc.h - 40, tir ? c.pink : c.accent2, 12, sc.w - 40);
     /* explain the geometry: in the time Δt the front sweeps λ₁ in medium 1, λ₂ in medium 2 */
@@ -559,7 +549,7 @@
     OV.card(e.x, e.y, e.w, e.h, T('Where does the light go?'));
     var rows = [['s', f.Rs, f.Ts], ['p', f.Rp, f.Tp]], bx = e.x + 44, bw = e.w - 58, i;
     for (i = 0; i < 2; i++) {
-      var y = e.y + 34 + i * 44, R = rows[i][1], Tt = rows[i][2], A = Math.max(0, 1 - R - Tt);
+      var y = e.y + 34 + i * 44, R = rows[i][1], Tt = S.k2 > 0 ? 0 : rows[i][2], A = Math.max(0, 1 - R - Tt);   /* a metal absorbs what it does not reflect */
       OV.text(rows[i][0] === 's' ? '⊥ s' : '∥ p', e.x + 12, y + 9, rows[i][0] === S.pol ? c.text : c.muted, 12, 'left', 'middle', '700');
       ctx.fillStyle = c.panel2; OV.rrect(bx, y, bw, 18, 5); ctx.fill();
       ctx.fillStyle = c.warn; ctx.fillRect(bx, y, bw * R, 18);
@@ -575,7 +565,7 @@
       var msg = S.k2 > 0 ? T('Metal: the rest is absorbed within the skin depth.')
               : f.tir ? T('Total internal reflection: R = 1 for both polarisations.')
               : T('R + T = 1: energy is conserved at the interface.');
-      OV.text(msg, e.x + 12, e.y + e.h - 16, c.muted, 11.5, 'left');
+      OV.textFit(msg, e.x + 12, e.y + e.h - 16, c.muted, 11.5, e.w - 24, 'left');
     }
   }
 
@@ -610,16 +600,19 @@
       OV.text(T('arrive in phase and reinforce each other.'), e.x + 12, e.y + 108, c.muted, 11.5, 'left');
     }
   }
+  /* the overlays are rebuilt every animation frame: only touch the DOM when their text changed */
+  var shown = {};
+  function show(key, html, put) { if (shown[key] !== html) { shown[key] = html; put(html); } }
   function overlays() {
     var f = fres(S.th);
     var th2 = isFinite(f.thetaT) ? fmt(f.thetaT / DEG) + '°' : (f.tir ? T('none (total reflection)') : '—');
     if (S.view === 'fermat') {
-      setFormula(T('Fermat: light travels the path of least time') + ' &nbsp;·&nbsp; <b>δ∫n ds = 0</b> &nbsp;⇒&nbsp; n₁ sinθ₁ = n₂ sinθ₂');
-      setStats(T('drag A, B or the yellow point P') + ' · Space: ' + T('race photons'));
+      show('f', T('Fermat: light travels the path of least time') + ' &nbsp;·&nbsp; <b>δ∫n ds = 0</b> &nbsp;⇒&nbsp; n₁ sinθ₁ = n₂ sinθ₂', setFormula);
+      show('s', T('drag A, B or the yellow point P') + ' · ' + T('Space') + ': ' + T('race photons'), setStats);
     } else {
-      setFormula(T('Snell') + ': <b>n₁ sinθ₁ = n₂ sinθ₂</b> &nbsp;·&nbsp; θ₁ = ' + fmt(S.th) + '°, θ₂ = ' + th2 +
-        ' &nbsp;·&nbsp; ' + (S.pol === 's' ? T('s-pol: E ⊥ plane of incidence') : T('p-pol: E ∥ plane of incidence')));
-      setStats(S.view === 'wave' ? (T('drag in the upper medium to aim the beam') + ' · ' + (S.show === 'field' ? (S.pol === 's' ? T('colour = E_z(x,y,t)') : T('colour = H_z(x,y,t)')) : T('colour = time-averaged intensity'))) : T('Huygens: every point the front touches emits a wavelet'));
+      show('f', T('Snell') + ': <b>n₁ sinθ₁ = n₂ sinθ₂</b> &nbsp;·&nbsp; θ₁ = ' + fmt(S.th) + '°, θ₂ = ' + th2 +
+        ' &nbsp;·&nbsp; ' + (S.pol === 's' ? T('s-pol: E ⊥ plane of incidence') : T('p-pol: E ∥ plane of incidence')), setFormula);
+      show('s', S.view === 'wave' ? (T('drag in the upper medium to aim the beam') + ' · ' + (S.show === 'field' ? (S.pol === 's' ? T('colour = E_z(x,y,t)') : T('colour = H_z(x,y,t)')) : T('colour = time-averaged intensity'))) : T('Huygens: every point the front touches emits a wavelet'), setStats);
     }
     readout(f);
   }
@@ -632,7 +625,7 @@
     var rows = [
       ['θ₂', isFinite(f.thetaT) ? fmt(f.thetaT / DEG) + '°' : '—'],
       ['θ_B = arctan(n₂/n₁)', S.k2 > 0 ? '—' : fmt(tb) + '°'],
-      ['θc = arcsin(n₂/n₁)', isFinite(tc) && !(S.k2 > 0) ? fmt(tc) + '°' : T('none (n₂ ≥ n₁)')],
+      ['θc = arcsin(n₂/n₁)', S.k2 > 0 ? '—' : isFinite(tc) ? fmt(tc) + '°' : T('none (n₂ ≥ n₁)')],
       ['r⊥ , r∥', cf(f.rs) + ' , ' + cf(f.rp)],
       ['R⊥ , R∥', (100 * f.Rs).toFixed(2) + '% , ' + (100 * f.Rp).toFixed(2) + '%'],
       ['T⊥ , T∥', S.k2 > 0 ? '—' : (100 * f.Ts).toFixed(2) + '% , ' + (100 * f.Tp).toFixed(2) + '%']
@@ -643,7 +636,7 @@
     for (var i = 0; i < rows.length; i++) html += '<span class="k">' + rows[i][0] + '</span><span class="v' + (i === 4 ? ' hl' : '') + '">' + rows[i][1] + '</span>';
     html += '</div>';
     html += '<div class="explain">' + explain(f, tb, tc) + '</div>';
-    ctl.rfReadout.innerHTML = html;
+    show('r', html, function (h) { ctl.rfReadout.innerHTML = h; });
   }
   function explain(f, tb, tc) {
     var th = S.th;
@@ -708,7 +701,7 @@
   function buildPanel() {
     var panel = mk('div', { 'class': 'panel-body' });
     panel.appendChild(mk('div', { 'class': 'note', html: T('Light meets the boundary between two media. Watch the <b>exact wave solution</b>, the <b>Huygens construction</b> or <b>Fermat\'s least-time path</b>, and read reflection and transmission off the Fresnel curves. Drag in the picture to change the angle.') }));
-    ctl.rfView = seg([{ v: 'wave', label: 'Wave' }, { v: 'huygens', label: 'Huygens' }, { v: 'fermat', label: 'Fermat' }], S.view, function (v) { S.view = v; S.fRace = 0; S.fRacing = false; render(); });
+    ctl.rfView = seg([{ v: 'wave', label: 'Wave' }, { v: 'huygens', label: 'Huygens' }, { v: 'fermat', label: 'Fermat' }], S.view, function (v) { S.view = v; S.fRace = 0; S.fRacing = false; syncPlay(); render(); });
     panel.appendChild(field('View', ctl.rfView));
     panel.appendChild(sectionTitle('Presets'));
     var pb = mk('div', { 'class': 'presets' });
@@ -752,7 +745,7 @@
     S.n1 = p.n1; S.n2 = p.n2; S.k2 = p.k2; S.th = p.th; S.pol = p.pol;
     syncSlider(ctl.rfN1, p.n1); syncSlider(ctl.rfN2, p.n2); syncSlider(ctl.rfK2, p.k2); syncSlider(ctl.rfTh, p.th);
     ctl.rfPol.setVal(p.pol);
-    if (S.view === 'fermat') { S.view = 'wave'; ctl.rfView.setVal('wave'); }
+    if (S.view === 'fermat') { S.view = 'wave'; ctl.rfView.setVal('wave'); syncPlay(); }
     ctl.rfDesc.innerHTML = '<b>' + T(p.name) + '</b>: ' + T(p.desc);
     render();
   }
@@ -772,7 +765,7 @@
     hud: 'drag&nbsp;·&nbsp;aim the beam&nbsp;&nbsp;|&nbsp;&nbsp;drag the graph&nbsp;·&nbsp;scan θ&nbsp;&nbsp;|&nbsp;&nbsp;Space&nbsp;·&nbsp;play',
     panel: buildPanel,
     refresh: function () { if (ctl.rfPlay) syncPlay(); },
-    enter: function () { OV.setPointer(pointer); OV.setRender(render); syncPlay(); render(); },
+    enter: function () { OV.setPointer(pointer); OV.setRender(render); shown = {}; syncPlay(); render(); },
     togglePlay: togglePlay,
     frame: function () {
       if (S.view === 'fermat') {
@@ -782,7 +775,7 @@
         render(); return;
       }
       if (!S.playing) return;
-      if (S.view === 'wave') S.t += 0.012 * S.speed;
+      if (S.view === 'wave') { if (S.show === 'intensity') return; S.t += 0.012 * S.speed; }   /* the time average is static */
       else S.hT += 0.035 * S.speed;
       render();
     }

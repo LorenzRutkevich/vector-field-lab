@@ -74,10 +74,12 @@
     var eigRows = '';
     for (var i = 0; i < eig.values.length; i++) {
       var v = eig.values[i];
-      var lam = Math.abs(v.im) < 1e-8 ? fmt(v.re)
-        : fmt(v.re) + (v.im >= 0 ? ' + ' : ' − ') + fmt(Math.abs(v.im)) + 'i';
+      var lre = Math.abs(v.re) < 1e-12 * Math.max(1, Math.abs(tr), Math.abs(v.im)) ? 0 : v.re;   /* -1.11e-16 is round-off of the cubic, not a real part */
+      var lam = Math.abs(v.im) < 1e-8 ? fmt(lre)
+        : (lre === 0 ? '' : fmt(lre) + (v.im >= 0 ? ' + ' : ' − ')) + (lre === 0 && v.im < 0 ? '−' : '') + fmt(Math.abs(v.im)) + 'i';
       var vec = eig.vectors[i];
-      var vs = vec ? '(' + fmt(vec[0]) + ', ' + fmt(vec[1]) + ', ' + fmt(vec[2]) + ')' : '<span class="muted">complex / degenerate</span>';
+      if (vec) vec = vec.map(function (c) { return Math.abs(c) < 1e-9 ? 0 : c; });   /* unit vector: -2.22e-15 is round-off, not a component */
+      var vs = vec ? '(' + fmt(vec[0]) + ', ' + fmt(vec[1]) + ', ' + fmt(vec[2]) + ')' : '<span class="muted">' + (!isFinite(v.re) ? '—' : T(Math.abs(v.im) < 1e-8 ? 'no further eigenvector (defective)' : 'complex')) + '</span>';
       eigRows += '<tr><td class="lam">λ = ' + lam + '</td><td class="vec">' + vs + '</td></tr>';
     }
     function matHtml(M) {
@@ -88,14 +90,14 @@
     var inv = rk === 3 ? L.inverse(A, 0) : null;
     dom.readout.innerHTML =
       '<div class="ro-line"><span>det</span><b>' + fmt(det) + '</b>' +
-      '<span>trace</span><b>' + fmt(tr) + '</b>' +
-      '<span>rank</span><b>' + rk + '</b></div>' +
-      (flags.length ? '<div class="flags">' + flags.map(function (f) { return '<span class="flag">' + f + '</span>'; }).join('') + '</div>' : '') +
-      '<div class="ro-sub">Eigenvalues &amp; eigenvectors</div>' +
+      '<span>' + T('trace') + '</span><b>' + fmt(tr) + '</b>' +
+      '<span>' + T('rank') + '</span><b>' + rk + '</b></div>' +
+      (flags.length ? '<div class="flags">' + flags.map(function (f) { return '<span class="flag">' + T(f) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="ro-sub">' + T('Eigenvalues &amp; eigenvectors') + '</div>' +
       '<table class="eig">' + eigRows + '</table>' +
-      '<div class="ro-sub">Inverse&nbsp; A⁻¹</div>' +
-      (inv ? matHtml(inv) : '<div class="muted small">singular (det = 0): the map collapses volume, so no inverse exists.</div>') +
-      '<div class="ro-sub">Matrix exponential&nbsp; exp(A)</div>' + matHtml(E);
+      '<div class="ro-sub">' + T('Inverse') + '&nbsp; A⁻¹</div>' +
+      (inv ? matHtml(inv) : '<div class="muted small">' + T('singular (det = 0): the map collapses volume, so no inverse exists.') + '</div>') +
+      '<div class="ro-sub">' + T('Matrix exponential') + '&nbsp; exp(A)</div>' + matHtml(E);
   }
 
   function setMatrixCells(flat) {
@@ -140,14 +142,15 @@
     var ax = mk('input', { type: 'text', 'class': 'mcell', value: '0' });
     var ay = mk('input', { type: 'text', 'class': 'mcell', value: '0' });
     var az = mk('input', { type: 'text', 'class': 'mcell', value: '1' });
-    var angWrap = sliderCtl(-180, 180, 1, 45, function () {});
+    var angDeg = 45;                               /* the typed value: the range input itself snaps to whole degrees */
+    var angWrap = sliderCtl(-180, 180, 1, angDeg, function (v) { angDeg = v; });
     panel.appendChild(field('Axis (x, y, z)', mk('div', { 'class': 'axis-row' }, [ax, ay, az])));
     panel.appendChild(field('Angle θ (deg)', angWrap.node));
     panel.appendChild(button('Apply rotation', 'wide', function () {
       var axis = [evalNum(ax.value) || 0, evalNum(ay.value) || 0, evalNum(az.value) || 0];
-      var ang = parseFloat(angWrap.input.value) * Math.PI / 180;
+      var ang = angDeg * Math.PI / 180;
       setMatrixCells(VF.LinAlg.toFlat(VF.LinAlg.rotationAxisAngle(axis, ang)));
-      ctl.matDesc.innerHTML = T('Rotation by') + ' ' + angWrap.input.value + '° ' + T('about axis') + ' (' + esc(ax.value) + ', ' + esc(ay.value) + ', ' + esc(az.value) + ').';
+      ctl.matDesc.innerHTML = T('Rotation by') + ' ' + fmt(angDeg) + '° ' + T('about axis') + ' (' + esc(ax.value) + ', ' + esc(ay.value) + ', ' + esc(az.value) + ').';
     }));
 
     panel.appendChild(sectionTitle('Show'));

@@ -7,13 +7,26 @@
 (function (VF) {
   'use strict';
 
-  function runTests() {
-    var results = [], P = VF.Parser, L = VF.LinAlg, F = VF.FieldMath, C = VF.Colormaps;
+  /* The suite is a list of independent parts: one per section below, plus one
+     per block a lab registered in VF.extraTests. VF.runTests() runs them in one
+     go; at start-up the app runs them in idle-time slices (VF.runTestsSliced),
+     so the checks no longer freeze the page for a second right after the first
+     picture. A part that throws is reported as one failed check and the others
+     still run. (The section bodies keep their old indentation on purpose: the
+     split changed no line of any test.) */
+  function buildSuite() {
+    var results = [], parts = [], P = VF.Parser, L = VF.LinAlg, F = VF.FieldMath, C = VF.Colormaps;
+
 
     function ok(name, cond) { results.push({ name: name, pass: !!cond }); }
     function approx(a, b, tol) { return Math.abs(a - b) <= (tol || 1e-6); }
     function ev(expr, x, y, z, t) { return P.compile(expr).fn(x, y, z, t); }
 
+    function part(name, fn) {
+      parts.push(function () { try { fn(); } catch (e) { ok(name + ': the checks crashed: ' + (e && e.message || e), false); } });
+    }
+
+    part('parser', function () {
     /* --- parser --- */
     ok('parser: 2+3*4', approx(ev('2+3*4', 0, 0, 0, 0), 14));
     ok('parser: x^2', approx(ev('x^2', 3, 0, 0, 0), 9));
@@ -30,6 +43,7 @@
     ok('parser: atan2(1,1)=pi/4', approx(ev('atan2(1,1)', 0, 0, 0, 0), Math.PI / 4));
     ok('parser: clamp(5,0,3)=3', approx(ev('clamp(5,0,3)', 0, 0, 0, 0), 3));
     ok('parser: rejects unknown id', !P.validate('foo + x').ok);
+    ok('parser: rejects names inherited from Object (constructor, toString, __proto__)', !P.validate('constructor').ok && !P.validate('toString').ok && !P.validate('valueOf + x').ok && !P.validate('__proto__').ok);
     ok('parser: rejects bad arity', !P.validate('sin(1,2)').ok);
     ok('parser: rejects unbalanced', !P.validate('sin(x').ok);
     ok('parser: |x|-|y| (abs)', approx(ev('|x|-|y|', 3, -4, 0, 0), -1));
@@ -47,7 +61,9 @@
     ok('parser: xy^2^2 right assoc on the letter', approx(ev('xy^2^2', 2, 3, 0, 0), 2 * 81));
     ok('parser: exp(xyz)', approx(ev('exp(xyz)', 0.5, 1, 2, 0), Math.exp(1)));
     ok('parser: pi not split', approx(ev('pi', 0, 0, 0, 0), Math.PI));
+    });
 
+    part('comparisons (return 1/0)', function () {
     /* --- comparisons (return 1/0) --- */
     ok('cmp: x<1 true→1', approx(ev('x<1', 0, 0, 0, 0), 1) && approx(ev('x<1', 2, 0, 0, 0), 0));
     ok('cmp: x<=1 at boundary→1', approx(ev('x<=1', 1, 0, 0, 0), 1) && approx(ev('x<1', 1, 0, 0, 0), 0));
@@ -59,7 +75,9 @@
     ok('cmp: mask x*(x>0) = relu', approx(ev('x*(x>0)', 3, 0, 0, 0), 3) && approx(ev('x*(x>0)', -3, 0, 0, 0), 0));
     ok('cmp: and/or/not', approx(ev('and(x>0, y>0)', 1, 1, 0, 0), 1) && approx(ev('and(x>0, y>0)', 1, -1, 0, 0), 0) && approx(ev('or(x>0,y>0)', -1, 1, 0, 0), 1) && approx(ev('not(x>0)', -1, 0, 0, 0), 1));
     ok('cmp: rejects lone =', !P.validate('x = 1').ok);
+    });
 
+    part('norms & piecewise', function () {
     /* --- norms & piecewise --- */
     ok('norm: ||x,y|| Euclidean = 5', approx(ev('||x,y||', 3, 4, 0, 0), 5));
     ok('norm: ||x,y,z|| = 7', approx(ev('||x,y,z||', 2, 3, 6, 0), 7));
@@ -80,19 +98,24 @@
     ok('piecewise: cases = sign(x)', approx(ev('cases(x<0, -1, x==0, 0, 1)', -2, 0, 0, 0), -1)
       && approx(ev('cases(x<0, -1, x==0, 0, 1)', 0, 0, 0, 0), 0) && approx(ev('cases(x<0, -1, x==0, 0, 1)', 2, 0, 0, 0), 1));
     ok('piecewise: cases rejects even arity', !P.validate('cases(x>0, 1)').ok);
+    });
 
+    part('colormaps', function () {
     /* --- colormaps --- */
     var vir0 = C.get('viridis')(0), vir1 = C.get('viridis')(1);
     ok('colormap: viridis(0) dark purple', vir0.r < 0.4 && vir0.b > 0.25);
     ok('colormap: viridis(1) yellow', vir1.r > 0.8 && vir1.g > 0.8 && vir1.b < 0.3);
     ok('colormap: coolwarm(0.5) near white', approx(C.get('coolwarm')(0.5).r, 0.95, 0.05));
+    });
 
+    part('linalg', function () {
     /* --- linalg --- */
     ok('linalg: det(I)=1', approx(L.det(L.ident()), 1));
     var D = [[2, 0, 0], [0, -1, 0], [0, 0, 0.5]];
     var eD = L.expm(D);
     ok('linalg: expm(diag) diagonal', approx(eD[0][0], Math.exp(2)) && approx(eD[1][1], Math.exp(-1)) && approx(eD[2][2], Math.exp(0.5)));
     ok('linalg: expm(0)=I', approx(L.expm([[0, 0, 0], [0, 0, 0], [0, 0, 0]])[0][0], 1));
+    ok('linalg: expm returns when ‖A‖ overflows to ∞ (no endless squaring)', L.expm([[1e308, 1e308, 0], [0, 0, 0], [0, 0, 0]]).length === 3);
     var Kz = [[0, -1, 0], [1, 0, 0], [0, 0, 0]], th = 0.7;
     var eK = L.expm(L.scale(Kz, th)), Rz = L.rotationAxisAngle([0, 0, 1], th);
     var rotMatch = true;
@@ -104,11 +127,29 @@
     var eig3 = L.eig([[0, -1, 0], [1, 0, 0], [0, 0, 2]]);
     var hasComplex = eig3.values.some(function (v) { return Math.abs(v.im) > 0.5; });
     ok('linalg: complex eigenvalues detected', hasComplex);
+    var egC = L.eig([[0, 0, -1], [1, 0, -1e-5], [0, 1, 0]]).values, lamC = 0;      /* companion matrix of λ³ + 10⁻⁵·λ + 1 */
+    for (var ec = 0; ec < 3; ec++) if (Math.abs(egC[ec].im) < 1e-9) lamC = egC[ec].re;
+    ok('linalg: eig, real root of λ³ + 10⁻⁵λ + 1 to round-off (no cube-root cancellation)', approx(lamC * lamC * lamC + 1e-5 * lamC + 1, 0, 1e-12));
+    var egT = L.eig([[1e-8, 0, 0], [0, 2e-8, 0], [0, 0, 3e-8]]), egTok = true;
+    for (var et = 0; et < 3; et++) if (!egT.vectors[et] || !approx(L.norm3(egT.vectors[et]), 1, 1e-9)) egTok = false;
+    ok('linalg: eig finds the eigenvectors of a tiny matrix (10⁻⁸ scale)', egTok);
+    /* repeated eigenvalues own a plane or all of space; a shear runs out of eigenvectors */
+    function isEigVec(A, lam, v) { if (!v) return false; var Av = L.matVec(A, v); return approx(Av[0], lam * v[0], 1e-9) && approx(Av[1], lam * v[1], 1e-9) && approx(Av[2], lam * v[2], 1e-9) && approx(L.norm3(v), 1, 1e-9); }
+    var eI = L.eig([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    ok('linalg: the identity has three eigenvectors (λ = 1 owns all of space)', isEigVec([[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1, eI.vectors[0]) && !!eI.vectors[1] && !!eI.vectors[2] && Math.abs(L.det([eI.vectors[0], eI.vectors[1], eI.vectors[2]])) > 0.99);
+    var Arf = [[1, 0, 0], [0, 1, 0], [0, 0, -1]], eRf = L.eig(Arf), nRf = 0, okRf = true;
+    for (var er = 0; er < 3; er++) { if (eRf.vectors[er]) nRf++; if (!isEigVec(Arf, eRf.values[er].re, eRf.vectors[er])) okRf = false; }
+    ok('linalg: reflection z → −z has a plane of eigenvectors for λ = 1 and the z axis for λ = −1', nRf === 3 && okRf);
+    var Ash = [[1, 1, 0], [0, 1, 0], [0, 0, 1]], eSh = L.eig(Ash), nSh = 0, okSh = true;
+    for (var es = 0; es < 3; es++) if (eSh.vectors[es]) { nSh++; if (!isEigVec(Ash, 1, eSh.vectors[es])) okSh = false; }
+    ok('linalg: a shear (λ = 1 three times) has only two independent eigenvectors', nSh === 2 && okSh && Math.abs(eSh.vectors[0] ? 1 : 0) === 1);
     var Ainv = L.inverse([[2, 1, 0], [1, 2, 0], [0, 0, 3]]);
     var AinvA = L.mul(Ainv, [[2, 1, 0], [1, 2, 0], [0, 0, 3]]);
     ok('linalg: A⁻¹A = I', approx(AinvA[0][0], 1) && approx(AinvA[0][1], 0) && approx(AinvA[1][1], 1) && approx(AinvA[2][2], 1));
     ok('linalg: singular matrix has no inverse', L.inverse([[1, 2, 3], [2, 4, 6], [0, 0, 1]]) === null);
+    });
 
+    part('field operators', function () {
     /* --- field operators --- */
     var radial = F.vectorField(function (x) { return x; }, function (x, y) { return y; }, function (x, y, z) { return z; }, 'r');
     ok('field: div(radial) = 3', approx(F.div(radial).at(1, 2, 3, 0), 3, 1e-3));
@@ -128,6 +169,11 @@
     ok('line integral: arc length of circle = 2π', approx(li.arcLength, 2 * Math.PI, 1e-2));
     var li2 = F.lineIntegral(function (u) { return [u, u, 0]; }, function (x, y) { return [2 * x, 2 * y, 0]; }, 0, 1, 400);
     ok('line integral: conservative ∇(x²+y²) = 2', approx(li2.value, 2, 1e-3));
+    /* curves that END where ṙ is undefined (√ at its branch point): the end panel must still count */
+    var li3 = F.lineIntegral(function (u) { return [u, Math.pow(u, 1.5), 0]; }, function () { return [1, 0, 0]; }, 0, 1, 600);
+    ok('line integral: ∫dx along (t, t^1.5) from t = 0 is 1 (end panel kept)', approx(li3.value, 1, 1e-6));
+    var li4 = F.lineIntegral(function (u) { return [Math.sqrt(1 - u * u), u, 0]; }, function (x, y) { return [-y, x, 0]; }, 0, 1, 600);
+    ok('line integral: quarter circle (√(1−t²), t) has work = length = π/2', approx(li4.value, Math.PI / 2, 5e-3) && approx(li4.arcLength, Math.PI / 2, 5e-3));
 
     /* --- manifolds --- */
     var Mf = VF.Manifolds, ca = function (e) { return P.parseAST(e).ast; }, cf = function (e) { return P.compile(e).fn; };
@@ -232,7 +278,9 @@
       function () { return [[2, 0, 0], [0, 2, 0], [0, 0, 2]]; },
       function () { return [[2, 0, 0], [0, 2, 0], [0, 0, 2]]; }, 5);
     ok('manifold: 3-D Lagrange degenerate, f constant on the surface', l3d.degenerate === true && l3d.cands.length === 0);
+    });
 
+    part('automatic differentiation', function () {
     /* --- automatic differentiation --- */
     var AD = VF.Autodiff;
     function ast(e) { return P.parseAST(e).ast; }
@@ -302,7 +350,9 @@
     var Fv = F.vectorField(fn1('x^2-y^2'), fn1('2*x*y'), fn1('z'), 'F');
     var rVec = DC.remainderTest(Fv.at, pt(1, 1, 0), [[2, -2, 0], [2, 2, 0], [0, 0, 1]], ['x', 'y', 'z']);
     ok('DC: vector map z²-style F totally differentiable', rVec.differentiable === true);
+    });
 
+    part('continuity classification (Lipschitz ⊂ uniform ⊂ continuous)', function () {
     /* --- continuity classification (Lipschitz ⊂ uniform ⊂ continuous) --- */
     var Ct = VF.Continuity;
     function ct1(fnc, gm, reg) { return Ct.analyze(fnc, gm, { vars: ['x'], R: 5, t: 0, region: reg || null }); }
@@ -321,7 +371,29 @@
     ok('Ct: 1/x restricted to [1, R], Lipschitz with L ≈ 1', rInvR.lipschitz === true && approx(rInvR.L, 1, 0.05));
     var rCone = Ct.analyze(function (x, y) { return Math.sqrt(x * x + y * y); }, function () { return 1; }, { vars: ['x', 'y'], R: 5, t: 0, region: null });
     ok('Ct: cone ‖(x,y)‖, Lipschitz with L = 1 in 2-D', rCone.lipschitz === true && approx(rCone.L, 1, 1e-9));
+    var rK = ct1(function () { return 3; }, function () { return 0; });
+    ok('Ct: a constant is Lipschitz with L = 0', rK.lipschitz === true && rK.L === 0);
+    var rRo = ct1(function (x) { var sn = Math.sin(x), cs = Math.cos(x); return sn * sn + cs * cs; }, function () { return 0; });
+    ok('Ct: sin² + cos², round-off ripple (1e−16) is not a jump', rRo.continuous === true && rRo.lipschitz === true);
+    var rSg = ct1(function (x) { return Math.abs(x) / x; }, function () { return 0; });
+    ok('Ct: |x|/x, one-sided limits ±1 at the hole: not removable, not uniformly continuous', rSg.continuous === true && rSg.uniform === false && rSg.removable === false);
+    var rSc = ct1(function (x) { return Math.sin(x) / x; }, function (Pt2) { var xx = Pt2.x; return Math.abs((xx * Math.cos(xx) - Math.sin(xx)) / (xx * xx)); });
+    ok('Ct: sin(x)/x, the hole at 0 stays removable (Lipschitz)', rSc.lipschitz === true && rSc.removable === true && approx(rSc.L, 0.4362, 1e-3));
+    var rHl = ct1(function (x) { return Math.sqrt(x); }, function (Pt2) { return Pt2.x > 0 ? 0.5 / Math.sqrt(Pt2.x) : Infinity; });
+    ok('Ct: √x, the undefined half-line x < 0 is not reported as removable points', rHl.uniform === true && rHl.lipschitz === false && rHl.removable === false);
+    /* slope → ∞ at the origin, a grid node where the slope probe reads a finite plateau (as the FD fallback does) */
+    var rR3c = Ct.analyze(function (x, y, z) { return Math.sqrt(Math.sqrt(x * x + y * y + z * z)); },
+      function (Pt2) { var rr = Math.sqrt(Pt2.x * Pt2.x + Pt2.y * Pt2.y + Pt2.z * Pt2.z); return rr > 0 ? 0.5 / Math.sqrt(rr) : 0; },
+      { vars: ['x', 'y', 'z'], R: 5, t: 0, region: null });
+    ok('Ct: √r in 3-D, uniformly continuous but NOT Lipschitz (the slope zoom reaches the singular node)', rR3c.uniform === true && rR3c.lipschitz === false && !!rR3c.slopeUnb);
+    var rT2 = ct1(function (x) { var tn = Math.tan(x); return tn * tn; }, function (Pt2) { var tn = Math.tan(Pt2.x); return Math.abs(2 * tn * (1 + tn * tn)); });
+    ok('Ct: tan², even poles between grid nodes: continuous on its domain, NOT uniformly continuous', rT2.continuous === true && rT2.uniform === false && !!rT2.pole);
+    var rHp = Ct.analyze(function (x, y) { return 1 / Math.sqrt(x * x + y * y); }, function (Pt2) { return 1 / (Pt2.x * Pt2.x + Pt2.y * Pt2.y); },
+      { vars: ['x', 'y'], R: 5, t: 0, region: function (x) { return x >= 0 ? 1 : 0; } });
+    ok('Ct: 1/ρ on the half plane x ≥ 0, the pole on the region border is found (not "removable")', rHp.uniform === false && rHp.removable === false && !!rHp.blow);
+    });
 
+    part('Minkowski / Lorentz boosts (hyperbolic rotations)', function () {
     /* --- Minkowski / Lorentz boosts (hyperbolic rotations) --- */
     var Mk = VF.Mink;
     ok('mink: γ(0.6) = 1.25', approx(Mk.gamma(0.6), 1.25));
@@ -343,7 +415,9 @@
     var mm = Mk.buildModel({ half: 6, beta: 0.5, showPrimed: true, showHyper: true, showLight: true, worldlines: [{ beta: 0.6 }], events: [{ x: 2, ct: 1 }] });
     ok('mink: buildModel emits axes / primed / hyperbolae / worldline',
       !!mm.lab.ct && !!(mm.primed && mm.primed.ct) && mm.hyper.length > 0 && mm.worldlines.length === 1);
+    });
 
+    part('Quantum: 1-D Schrödinger eigensolver', function () {
     /* --- Quantum: 1-D Schrödinger eigensolver --- */
     var Q = VF.QM;
     var sho = Q.solve(function (x) { return 0.5 * x * x; }, -8, 8, 300);
@@ -362,7 +436,9 @@
     ok('QM: beat ⟨x⟩ flips sign at half period', evA.xmean > 0.3 && approx(evB.xmean, -evA.xmean, 0.02));
     var tp = Q.turningPoints(function (x) { return 0.5 * x * x; }, 2, -8, 8);
     ok('QM: turning points of ½x² at E=2 are ±2', tp.length === 2 && approx(tp[0], -2, 1e-2) && approx(tp[1], 2, 1e-2));
+    });
 
+    part('Dynamics: RK4 + phase-plane analysis', function () {
     /* --- Dynamics: RK4 + phase-plane analysis --- */
     var Dn = VF.Dyn;
     var trS = Dn.trajectory(function (x) { return -x; }, 1, 0, 0.01, 300, 0), lp = trS[trS.length - 1];
@@ -371,7 +447,9 @@
     var fps = Dn.fixedPoints(function (x) { return -Math.sin(x); }, -4, 4, 0), hasC = false, hasS = false, fi;
     for (fi = 0; fi < fps.length; fi++) { if (Math.abs(fps[fi].x) < 0.1 && fps[fi].type === 'center') hasC = true; if (Math.abs(Math.abs(fps[fi].x) - Math.PI) < 0.1 && fps[fi].type === 'saddle') hasS = true; }
     ok('Dyn: pendulum centre @0, saddles @±π', hasC && hasS && fps.length >= 3);
+    });
 
+    part('Fourier: series coefficients + Parseval', function () {
     /* --- Fourier: series coefficients + Parseval --- */
     var Fo = VF.Fourier;
     var sq = Fo.series(function (x) { return x > 0 ? 1 : (x < 0 ? -1 : 0); }, Math.PI, 40, 80);
@@ -381,7 +459,9 @@
     var tri = Fo.series(function (x) { return Math.abs(x); }, Math.PI, 20, 80);
     ok('Fourier: triangle is even (bₙ ≈ 0)', Math.abs(tri.b[1]) < 1e-2 && Math.abs(tri.b[3]) < 1e-2);
     ok('Fourier: partial sum matches grid', Fo.partial(sq, 15).length === sq.x.length);
+    });
 
+    part('Bodies: advection, rigid spin ½∇×F, deformation gradient, Newton', function () {
     /* --- Bodies: advection, rigid spin ½∇×F, deformation gradient, Newton --- */
     var Bd = VF.Bodies, si;
     var Lj = Bd.jacobian(function (x, y, z, t) { return [-y, x, z]; }, [0.7, -0.4, 1.1], 0);
@@ -408,7 +488,9 @@
     for (si = 0; si < 400; si++) Bd.stepForce(function (x, y, z, t) { return [-x, -y, -z]; }, bf, si * hf, hf, 1);
     var Ef = 0.5 * (bf.vel[0] * bf.vel[0] + bf.vel[1] * bf.vel[1]) + 0.5 * (bf.x[0] * bf.x[0] + bf.x[1] * bf.x[1]);
     ok('Bodies: Newton SHO x(π) = −x₀, E conserved', approx(bf.x[0], -1.5, 1e-5) && approx(Ef, 0.5 * 1.5 * 1.5, 1e-6));
+    });
 
+    part('Field designer: every advertised property must hold numerically', function () {
     /* --- Field designer: every advertised property must hold numerically --- */
     var Dg = VF.Design, Pp = VF.Parser, FMd = VF.FieldMath;
     function lcg(seed) { var s2 = seed >>> 0; return function () { s2 = (s2 * 1664525 + 1013904223) >>> 0; return s2 / 4294967296; }; }
@@ -461,7 +543,9 @@
     ok('Design: harmonic f has ∇²f ≡ 0', dOK.har);
     ok('Design: eigenfunction has ∇²f = −k²f', dOK.eig);
     ok('Design: bump is finite and localized', dOK.bmp);
+    });
 
+    part('Waves: eigenfunction expansion is exact', function () {
     /* --- Waves: eigenfunction expansion is exact ------------------------- */
     var Wv = VF.Waves, Lw = 10, wi;
     var aw = Wv.project(function (x) { return Math.sin(Math.PI * x / Lw) + 0.5 * Math.sin(3 * Math.PI * x / Lw); }, Lw, 12);
@@ -483,7 +567,9 @@
     var sc0 = Wv.schr(aG, Lw, 0, 400), sc5 = Wv.schr(aG, Lw, 5, 400), nInt = 0;
     for (wi = 0; wi < sc5.dens.length; wi++) nInt += (wi === 0 || wi === sc5.dens.length - 1 ? 0.5 : 1) * sc5.dens[wi] * (Lw / 400);
     ok('Waves: Schrödinger norm conserved (∫|ψ|² = const)', approx(sc5.norm, sc0.norm, 1e-12) && approx(nInt, sc5.norm, 2e-3));
+    });
 
+    part('Modes: kleine Schwingungen (K − ω²M)φ = 0', function () {
     /* --- Modes: kleine Schwingungen (K − ω²M)φ = 0 ------------------------ */
     var Md = VF.Modes, mj;
     var pend = Md.solveChain([1, 1], [0, 0.5, 0], 1);                 /* two coupled pendula */
@@ -522,7 +608,9 @@
       dispOK([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1, 1], 0.8, 1, 1, false));
     ok('Modes: dispersion ω(q), free ends start at q = 0 (the zero mode)',
       dispOK([2, 2, 2, 2, 2], [0, 1.5, 1.5, 1.5, 1.5, 0], 0.3, 1.5, 2, true));
+    });
 
+    part('Scatter: deflection integral & cross-section vs closed forms', function () {
     /* --- Scatter: deflection integral & cross-section vs closed forms ------ */
     var Sc = VF.Scatter, Ee = 0.5;
     var Vcoul = function (r) { return 1 / r; };                       /* Rutherford k = 1 */
@@ -560,7 +648,9 @@
     ok('Scatter: per-ray dσ/dΩ matches Rutherford analytic', sg.ok && approx(sg.theta, thA, 1e-4) && approx(sg.ds, dsA2, 1e-3 * dsA2));
     var sgH = Sc.dSigma(Vhs, Ee, 0.5);
     ok('Scatter: per-ray dσ/dΩ for the hard sphere is R²/4', sgH.ok && approx(sgH.ds, 0.25, 1e-3));
+    });
 
+    part('Charges: superposition + Gauss\'s law', function () {
     /* --- Charges: superposition + Gauss's law ----------------------------- */
     var Ch = VF.Charges, dip = [{ x: -1.5, y: 0, z: 0, q: 1 }, { x: 1.5, y: 0, z: 0, q: -1 }];
     var Edip = Ch.Efield(dip)(0, 0, 0);
@@ -569,13 +659,17 @@
     var mono = [{ x: 0, y: 0, z: 0, q: 2 }];
     ok('Charges: Gauss, flux of q=2 sphere = 8π', approx(Ch.fluxSphere(mono, 0, 0, 0, 1), 8 * Math.PI, 0.02 * 8 * Math.PI));
     ok('Charges: Gauss, empty sphere has ≈ 0 flux', Math.abs(Ch.fluxSphere(mono, 3, 0, 0, 1)) < 0.05 && Ch.enclosed(mono, 3, 0, 0, 1) === 0);
+    });
 
+    part('Spin: exact Larmor precession + measurement', function () {
     /* --- Spin: exact Larmor precession + measurement ----------------------- */
     var Sp = VF.Spin, rSp = Sp.precess([1, 0, 0], [0, 0, 2], Math.PI / 4);
     ok('Spin: quarter-turn about z sends x̂ → ŷ (|r| = 1)', approx(rSp[0], 0, 1e-9) && approx(rSp[1], 1, 1e-9) && approx(rSp[2], 0, 1e-9));
     var mSp = Sp.measure([0, 0, 1], [0, 0, 1], 0.3);
     ok('Spin: measuring σz on |0⟩ gives +1 with certainty', mSp.outcome === 1 && approx(mSp.p, 1) && Sp.prob([0, 0, 1], [1, 0, 0]).up === 0.5);
+    });
 
+    part('Atom: normalised, orthogonal, right nodes', function () {
     /* --- Atom: normalised, orthogonal, right nodes ------------------------- */
     function radInt(f1, f2) {
       var s = 0, dr = 0.01, r2;
@@ -589,7 +683,9 @@
     ok('Atom: 1s ⊥ 2s (radial orthogonality)', Math.abs(radInt(R10, R20)) < 1e-6);
     var psi2pz = VF.Atom.psi(VF.Atom.find('2p_z'));
     ok('Atom: 2p_z lobes ± with the z = 0 nodal plane', psi2pz(0, 0, 1) > 0 && psi2pz(0, 0, -1) < 0 && approx(psi2pz(1, 0, 0), 0, 1e-12));
+    });
 
+    part('Rigid: conserved invariants + symmetric-top precession', function () {
     /* --- Rigid: conserved invariants + symmetric-top precession ------------ */
     var Rg = VF.Rigid, Ird = [1, 2, 4], wrd = [0.02, 3, 0.02], Rrd = VF.Bodies.ident3(), rgi;
     var E2T0 = Rg.energy2T(Ird, wrd), Lsp0 = Rg.Lspace(Ird, wrd, Rrd);
@@ -646,6 +742,7 @@
     var Lth1 = Rg.Lspace(cth.I, wth, Rth), Lthm = Math.sqrt(Lth0[0] * Lth0[0] + Lth0[1] * Lth0[1] + Lth0[2] * Lth0[2]);
     var LthD = Math.sqrt((Lth1[0] - Lth0[0]) * (Lth1[0] - Lth0[0]) + (Lth1[1] - Lth0[1]) * (Lth1[1] - Lth0[1]) + (Lth1[2] - Lth0[2]) * (Lth1[2] - Lth0[2]));
     ok('RigidShapes: T-handle tumble in the principal frame conserves 2T and L', approx(Rg.energy2T(cth.I, wth), Eth0, 1e-5 * Eth0) && LthD < 5e-3 * Lthm);
+
     /* --- placement: rotation about a point other than the COM (Steiner) ---- */
     /* compoundAbout(parts, COM) must reproduce compound() exactly */
     var cRefC = RS.compoundAbout(RS.find('thandle').parts, cth.com);
@@ -678,7 +775,9 @@
     var shifted = RS.steiner(cFree.tensor, cFree.M, [-ringR, 0, 0]), shOK = true;
     for (ji = 0; ji < 3; ji++) for (jj = 0; jj < 3; jj++) if (!approx(shifted[ji][jj], cPin.tensor[ji][jj], 1e-12)) shOK = false;
     ok('RigidShapes: steiner() = I_com + M(|d|²·1 − d dᵀ) matches the assembled pivot tensor', shOK);
+    });
 
+    part('Kepler: circle, invariants, LRL, precession', function () {
     /* --- Kepler: circle, invariants, LRL, precession ----------------------- */
     var Kp = VF.Kepler, sk = { x: 2, y: 0, vx: 0, vy: Math.sqrt(0.5) }, kpi;
     for (kpi = 0; kpi < 2000; kpi++) sk = Kp.step(1, 2, sk, 0.005);
@@ -693,7 +792,9 @@
     for (kpi = 0; kpi < 3000; kpi++) sp6 = Kp.step(1, 2.3, sp6, 0.005);
     var A1p = Math.atan2(Kp.invariants(1, 2.3, sp6).Ay, Kp.invariants(1, 2.3, sp6).Ax);
     ok('Kepler: p ≠ 2 → the perihelion precesses (LRL rotates)', Math.abs(A1p - A0p) > 0.02);
+    });
 
+    part('Double pendulum: energy + small-angle normal mode', function () {
     /* --- Double pendulum: energy + small-angle normal mode ----------------- */
     var Dp = VF.Dpend, PP = { m1: 1, m2: 1, l1: 1, l2: 1, g: 1 };
     var sd = [2.1, 0, 2.5, 0], E0d = Dp.energy(PP, sd), dpi;
@@ -706,7 +807,9 @@
       sPrev = sm[0];
     }
     ok('Dpend: in-phase small-angle mode has ω² = (2−√2)g/l', per != null && approx(per, 2 * Math.PI / Math.sqrt(2 - Math.SQRT2), 0.01 * 8.2));
+    });
 
+    part('Sequences: ε–N, series, sup', function () {
     /* --- Sequences: ε–N, series, sup ---------------------------------------- */
     var Sq = VF.Seq, vseq = Sq.values(function (n2) { return 1 / n2; }, 500);
     ok('Seq: N(ε = 0.1) for 1/n is exactly 11', Sq.epsN(vseq, 0, 0.1) === 11);
@@ -714,7 +817,9 @@
     ok('Seq: Σ(1/2)ⁿ partial sums → 1', approx(geo[29], 1, 1e-8));
     var supx = Sq.supDist(function (n2, x2) { return Math.pow(x2, n2); }, function () { return 0; }, 40, 0, 1);
     ok('Seq: sup|xⁿ − 0| on [0,1] stays 1, pointwise, not uniform', approx(supx.sup, 1, 1e-9));
+    });
 
+    part('Complex: arithmetic + Cauchy–Riemann', function () {
     /* --- Complex: arithmetic + Cauchy–Riemann ------------------------------- */
     var Cx = VF.Cplx, zsq = Cx.mul(Cx.C(1, 1), Cx.C(1, 1));
     ok('Cplx: (1+i)² = 2i', approx(zsq.re, 0, 1e-12) && approx(zsq.im, 2, 1e-12));
@@ -723,7 +828,11 @@
     var crH = Cx.crCheck(function (x2, y2) { return x2 * x2 - y2 * y2; }, function (x2, y2) { return 2 * x2 * y2; }, 0.7, 0.4);
     var crA = Cx.crCheck(function (x2, y2) { return x2; }, function (x2, y2) { return -y2; }, 0.7, 0.4);
     ok('Cplx: CR holds for z², fails for the conjugate map', crH.conformal === true && crA.conformal === false);
+    var cHuge = Cx.colourOf({ re: 1e200, im: 1e200 });
+    ok('Cplx: colour stays finite when |w| overflows (re² + im² = ∞)', isFinite(cHuge[0]) && isFinite(cHuge[1]) && isFinite(cHuge[2]));
+    });
 
+    part('Optics core (optics.js)', function () {
     /* --- Optics core (optics.js) ------------------------------------------- */
     var Op = VF.Optics;
     if (Op) {
@@ -748,18 +857,50 @@
       var wt = Op.spectrumXYZ(function () { return 1; });
       ok('Optics: CIE fit, a flat spectrum gives X = Y = Z (illuminant E)', approx(wt[0] / wt[1], 1, 0.01) && approx(wt[2] / wt[1], 1, 0.01));
     }
+    });
 
     /* labs loaded after this file (Optics) register their own checks here */
-    var extra = VF.extraTests || [];
-    for (var xt = 0; xt < extra.length; xt++) {
-      try { extra[xt](ok, approx); } catch (e) { ok('extra tests crashed: ' + (e && e.message), false); }
+    function labPart(fn) {
+      parts.push(function () { try { fn(ok, approx); } catch (e) { ok('extra tests crashed: ' + (e && e.message), false); } });
     }
+    var extra = VF.extraTests || [];
+    for (var xt = 0; xt < extra.length; xt++) labPart(extra[xt]);
 
-    var passed = 0;
-    for (var r = 0; r < results.length; r++) if (results[r].pass) passed++;
-    return { passed: passed, total: results.length, results: results };
+    return {
+      parts: parts,
+      summary: function () {
+        var passed = 0;
+        for (var r = 0; r < results.length; r++) if (results[r].pass) passed++;
+        return { passed: passed, total: results.length, results: results };
+      }
+    };
+  }
+
+  /* everything at once (the console, automated checks) */
+  function runTests() {
+    var s = buildSuite(), i;
+    for (i = 0; i < s.parts.length; i++) s.parts[i]();
+    return s.summary();
+  }
+
+  /* The same checks spread over the browser's idle time: each slice runs parts
+     until its idle budget is used up (at least one, so a busy page still gets
+     there), then yields, so input and animation stay responsive meanwhile. */
+  function runTestsSliced(done) {
+    var s = buildSuite(), i = 0;
+    function slice(deadline) {
+      var ran = 0;
+      while (i < s.parts.length && (ran === 0 || (deadline && deadline.timeRemaining && deadline.timeRemaining() > 6))) { s.parts[i++](); ran++; }
+      if (i < s.parts.length) next(); else done(s.summary());
+    }
+    function next() {
+      if (window.requestIdleCallback) window.requestIdleCallback(slice, { timeout: 1500 });
+      else setTimeout(slice, 30);
+    }
+    next();
   }
 
   VF.runTests = runTests;
+  VF.runTestsSliced = runTestsSliced;
 
 })(window.VF = window.VF || {});

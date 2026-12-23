@@ -126,12 +126,14 @@
     'water': 'Wasser', 'lens (radius R)': 'Linse (Radius R)', 'air gap d = r²/2R': 'Luftspalt d = r²/2R', 'bare glass': 'Glas, unbeschichtet', 'λ/4 coating': 'λ/4-Schicht',
     'reflection of a bright window (same exposure)': 'Spiegelbild eines hellen Fensters (gleiche Belichtung)',
     'Reflected intensity vs radius': 'Reflektierte Intensität über dem Radius', 'radius r (mm)': 'Radius r (mm)', 'dashed: dark rings r_m = √(mλR)': 'gestrichelt: dunkle Ringe r_m = √(mλR)',
+    'dashed: dark rings where 2d = mλ': 'gestrichelt: dunkle Ringe bei 2d = mλ', 'first dark ring (2d = mλ)': 'erster dunkler Ring (2d = mλ)',
     'ideal n_F = √n_glass': 'ideal n_F = √n_Glas', 'Reflectance R(λ): coated vs bare glass': 'Reflexionsgrad R(λ): beschichtet und unbeschichtet',
     'Reflectance R(λ) at the probe': 'Reflexionsgrad R(λ) an der Sonde', 'Colour vs thickness d': 'Farbe über der Dicke d',
     'Two reflected waves and their phase jumps': 'Zwei reflektierte Wellen und ihre Phasensprünge',
     'air': 'Luft', 'soap water': 'Seifenwasser', 'oil': 'Öl', 'glass': 'Glas', 'glass (lens)': 'Glas (Linse)', 'air gap': 'Luftspalt', 'glass (plate)': 'Glas (Platte)',
     'top surface:': 'Oberseite:', 'bottom surface:': 'Unterseite:', 'phase jump π': 'Phasensprung π', 'no jump': 'kein Sprung',
     '② travels 2 n_F d further': '② läuft 2 n_F d weiter', 'both jump: they cancel when': 'beide springen: Auslöschung, wenn',
+    'only ① jumps: they add when': 'nur ① springt: Verstärkung, wenn', '→ no anti-reflection for n_F > n₂': '→ keine Entspiegelung für n_F > n₂', 'coating': 'Schicht',
     'equal amplitudes need n_F = √(n₀ n₂)': 'gleiche Amplituden verlangen n_F = √(n₀ n₂)', 'one jump: d ≪ λ ⇒ ① and ② cancel': 'ein Sprung: d ≪ λ ⇒ ① und ② löschen sich aus',
     '→ dark centre of Newton\'s rings': '→ dunkles Zentrum der Newton\'schen Ringe', '→ the film looks black': '→ der Film erscheint schwarz',
     'bright when 2 n_F d = (m + ½) λ': 'hell, wenn 2 n_F d = (m + ½) λ', 'no relative jump: bright when': 'kein relativer Sprung: hell, wenn',
@@ -191,8 +193,9 @@
       '<b>Öl auf Wasser.</b> n_Öl ≈ 1,47 liegt über n_Wasser ≈ 1,33, daher springt nur die obere Reflexion um π: Wie beim Seifenfilm erscheint der dünnste Rand dunkel. Linien gleicher Farbe sind Linien gleicher Dicke, der Fleck ist seine eigene Höhenkarte. Ab etwa 1 µm überlagern sich alle Farben und der Film wirkt farblos.',
     '<b>Black film.</b> Here the film is only a few nanometres thick. The front reflection (air→water) jumps by π, the back one (water→air) does not, so for d ≪ λ the two waves cancel for every colour: the top of an old soap film looks black, just before it bursts.':
       '<b>Schwarzer Film.</b> Hier ist der Film nur wenige Nanometer dick. Die vordere Reflexion (Luft→Wasser) springt um π, die hintere (Wasser→Luft) nicht, für d ≪ λ löschen sich daher beide Wellen für jede Farbe aus: Der obere Teil eines alten Seifenfilms erscheint schwarz, kurz bevor er platzt.',
-    '<b>Monochromatic light.</b> Dark bands appear wherever 2 n_F d = m λ: one band every Δd = λ/(2 n_F) ≈ 220 nm. They are contours of equal thickness, crowded where the film thickens quickly.':
-      '<b>Monochromatisches Licht.</b> Dunkle Streifen liegen überall, wo 2 n_F d = m λ: ein Streifen alle Δd = λ/(2 n_F) ≈ 220 nm. Es sind Linien gleicher Dicke, dicht gedrängt, wo der Film schnell dicker wird.',
+    '<b>Monochromatic light.</b> Dark bands appear wherever 2 n_F d = m λ: one band every Δd = λ/(2 n_F) ≈':
+      '<b>Monochromatisches Licht.</b> Dunkle Streifen liegen überall, wo 2 n_F d = m λ: ein Streifen alle Δd = λ/(2 n_F) ≈',
+    'They are contours of equal thickness, crowded where the film thickens quickly.': 'Es sind Linien gleicher Dicke, dicht gedrängt, wo der Film schnell dicker wird.',
     '<b>Draining soap film.</b> Gravity pulls the water down, so the film is wedge-shaped: thin at the top, thick at the bottom. Each thickness reflects a different mixture of wavelengths: horizontal bands of interference colour. With time the film thins, the bands slide downward and the black film grows from the top. Below about 1 µm the colours wash out into white.':
       '<b>Ablaufender Seifenfilm.</b> Die Schwerkraft zieht das Wasser nach unten, der Film ist keilförmig: oben dünn, unten dick. Jede Dicke reflektiert eine andere Mischung von Wellenlängen: waagrechte Bänder in Interferenzfarben. Mit der Zeit wird der Film dünner, die Bänder rutschen nach unten und der schwarze Film wächst von oben. Ab etwa 1 µm verblassen die Farben zu Weiß.',
     '<b>Nearly point-like source.</b> All source points produce the same fringe pattern: full contrast, V ≈ 1. The light at the two slits is spatially coherent.':
@@ -373,10 +376,9 @@
   var LAY = null;
   /* keep clear of the formula overlay (top) and the stats line (bottom), which wrap on narrow screens */
   function margins() {
-    var f = document.getElementById('ov-formula'), st = document.getElementById('ov-stats'), top = 64, bot = 48;
-    if (f && f.offsetHeight) top = Math.max(64, f.offsetTop + f.offsetHeight + 8);
-    if (st && st.offsetHeight) bot = Math.max(48, OV.H - st.offsetTop + 8);
-    return [Math.min(top, 130), Math.min(bot, 90)];
+    /* the formula box wraps on narrow screens (measured); the stats line and the
+       key hints share one fixed row at the bottom */
+    return [Math.min(OV.topInset(64), 130), 48];
   }
   function layout() {
     var W = OV.W, H = OV.H, mg = margins(), top = mg[0], bot = mg[1], m = 14, g = 12;
@@ -594,10 +596,11 @@
     OV.line(xd, P.y0, xd, P.y1, c.warn, 1.6);
     OV.dot(xd, P.Y(Ic), 4.5, c.warn, c.bg);
     var lab = T('envelope') + ' ½(1 ± |γ(τ)|)', leftSide = xd > (P.x0 + P.x1) / 2;
-    OV.pill(lab, leftSide ? P.x0 + 6 : P.x1 - 6, P.Y(1.27), c.warn, 11, leftSide ? 'left' : 'right', 0.7);
-    /* loupe: the real fringes around the current position */
+    var labW = OV.pill(lab, leftSide ? P.x0 + 6 : P.x1 - 6, P.Y(1.27), c.warn, 11, leftSide ? 'left' : 'right', 0.7);
+    /* loupe: the real fringes around the current position (kept clear of the envelope label on narrow plots) */
     if (!resolved) {
-      var lw = Math.min(190, (P.x1 - P.x0) * 0.42), lh = P.Y(1.08) - P.Y(1.46);
+      var room = (leftSide ? xd - P.x0 : P.x1 - xd) - labW - 10;
+      var lw = Math.max(80, Math.min(190, (P.x1 - P.x0) * 0.42, 2 * room)), lh = P.Y(1.08) - P.Y(1.46);
       var lx = clamp(xd - lw / 2, P.x0 + 2, P.x1 - lw - 2), ly = P.Y(1.46);
       ctx.fillStyle = c.light ? 'rgba(255,255,255,0.95)' : 'rgba(10,13,20,0.95)';
       OV.rrect(lx, ly, lw, lh, 6); ctx.fill(); ctx.strokeStyle = c.warn; ctx.lineWidth = 1; ctx.stroke();
@@ -660,6 +663,7 @@
     return re * re + im * im;
   }
   function Fcoef(R) { return 4 * R / ((1 - R) * (1 - R)); }
+  function fwhmDelta(R) { return 4 * Math.asin(Math.min(1, 1 / Math.sqrt(Fcoef(R)))); }   /* full width at half maximum of an Airy peak, in δ */
   function fpColour() { return lamCss(S.fpLam); }
   function drawZig(r) {
     var c = OV.col(), ctx = OV.ctx, R = S.R, col = O.lambdaRGB(S.fpLam), lc = OV.col().light ? 0.75 : 1;
@@ -810,7 +814,7 @@
       OV.text(String(cmp[i]), P.X(1), P.Y(tm) - 7, c.muted, 9.5, 'center', 'middle', '600');
     }
     /* FWHM and FSR markers */
-    var F = Fcoef(R), hw = 2 * Math.asin(Math.min(1, 1 / Math.sqrt(F))) / PI;
+    var hw = fwhmDelta(R) / PI;
     if (hw < 0.9) {
       var yh = P.Y(0.5);
       OV.line(P.X(2 - hw / 2), yh, P.X(2 + hw / 2), yh, c.good, 2);
@@ -819,6 +823,14 @@
     var yf = P.Y(1.08);
     OV.arrow(P.X(1), yf, P.X(0) + 2, yf, c.muted, 1.2, 6); OV.arrow(P.X(1), yf, P.X(2) - 2, yf, c.muted, 1.2, 6);
     OV.pill(T('free spectral range'), P.X(1), yf, c.muted, 10, 'center', 0.85);
+  }
+  /* mean of the Airy function over the phase interval [d − h, d + h] (closed form), so that rings
+     thinner than a raster cell keep their flux instead of breaking into dots */
+  function airyInt(q, x) { return Math.atan(q * Math.tan(x / 2)) + PI * Math.round(x / TAU); }
+  function airyMean(F, d, h) {
+    if (h < 1e-3) { var s = Math.sin(d / 2); return 1 / (1 + F * s * s); }
+    var q = Math.sqrt(1 + F);
+    return (airyInt(q, d + h) - airyInt(q, d - h)) / (q * h);
   }
   var RLUT = null;
   function drawFpRings(r) {
@@ -833,13 +845,18 @@
     }
     var tab2 = RLUT.tab, N = Math.min(240, Math.round(side / 1.3)), thM = 0.03, dc = 4 * PI * S.fpD * 1e6 / S.fpLam;
     var F = Fcoef(S.R), dl = S.delta, dbl = S.dbl, D0 = 4 * PI * S.fpD * 1e6 * (S.dblD / 1000) / (S.fpLam * S.fpLam);
+    /* the pattern depends on the radius only: tabulate it, each entry averaged over one raster cell */
+    var np = 2 * N, prof = new Uint16Array(np + 1), k;
+    for (k = 0; k <= np; k++) {
+      var rh = k / np, ct = Math.cos(thM * rh), d1 = dl + dc * (ct - 1), hc = dc * thM * Math.sin(thM * rh) / N, I = airyMean(F, d1, hc);   /* hc: half the phase spread across a cell */
+      if (dbl) I = 0.5 * (I + airyMean(F, d1 - D0 * ct, hc));
+      prof[k] = Math.round(I * 256) * 3;
+    }
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R0, 0, TAU); ctx.clip();
     OV.raster(N, N, function (i, j, out) {
       var u = 2 * (i + 0.5) / N - 1, v = 2 * (j + 0.5) / N - 1, rho = Math.sqrt(u * u + v * v);
       if (rho > 1) rho = 1;
-      var ct = Math.cos(thM * rho), d1 = dl + dc * (ct - 1), s = Math.sin(d1 / 2), I = 1 / (1 + F * s * s);
-      if (dbl) { var s2 = Math.sin((d1 - D0 * ct) / 2); I = 0.5 * (I + 1 / (1 + F * s2 * s2)); }
-      var q = Math.round(I * 256) * 3;
+      var q = prof[Math.round(rho * np)];
       out[0] = tab2[q]; out[1] = tab2[q + 1]; out[2] = tab2[q + 2];
     }, cx - R0, cy - R0, side, side, true);
     ctx.restore();
@@ -924,6 +941,7 @@
   }
   function newtonRmax() { return Math.sqrt(14 * 589e-6 * S.lensR * 1000); }        /* mm */
   function newtonD(rmm) { return rmm * rmm * 1e3 / (2 * S.lensR) + S.gap0; }      /* nm, R in m */
+  function newtonDark(m, lam) { return Math.sqrt(Math.max(0, m * lam - 2 * S.gap0) * 1e-6 * S.lensR * 1000); }   /* mm: dark ring of order m, 2d = mλ */
   function probeD() {
     if (S.film === 'soap') return soapD(S.pu, S.pz, S.age);
     if (S.film === 'oil') return oilD(S.pu, S.pz, S.age);
@@ -1024,11 +1042,11 @@
     if (S.film === 'newton') {
       var rmax = newtonRmax(), lamN = S.illum === 'white' ? 589 : S.fLam, L = filmLUT();
       var fnI = function (rr) { var d = newtonD(rr); return S.illum === 'white' ? L.lum[Math.min(L.n - 1, Math.round(d / L.dmax * (L.n - 1)))] : filmRefl(N_GLASS, 1, N_GLASS, d, lamN); };
-      var vl = [], m;
-      for (m = 1; m <= 12; m++) {
-        var rm = Math.sqrt(m * lamN * 1e-6 * S.lensR * 1000);
+      var vl = [], m, m0 = Math.floor(2 * S.gap0 / lamN);              /* dark rings: 2(r²/2R + d₀) = mλ */
+      for (m = m0 + 1; m <= m0 + 12; m++) {
+        var rm = newtonDark(m, lamN);
         if (rm > rmax) break;
-        vl.push({ x: rm, color: c.accent2, dash: [3, 3], width: 1, label: m <= 3 ? 'r' + K.subN(m) : null });
+        vl.push({ x: rm, color: c.accent2, dash: [3, 3], width: 1, label: m <= m0 + 3 ? 'r' + K.subN(m) : null });
       }
       vl.push({ x: probeR(), color: c.warn, dash: [1, 0], width: 1.8, label: 'r', row: 1 });
       FGR = OV.plot(r, {
@@ -1036,7 +1054,7 @@
         xr: [0, rmax], yr: [0, S.illum === 'white' ? 0.22 : 0.17], xlabel: T('radius r (mm)'), ylabel: 'R',
         curves: [{ fn: fnI, n: 900, color: S.illum === 'white' ? c.text : lamCss(lamN), width: 1.8 }], vlines: vl, legend: false
       });
-      if (r.w > 430) OV.text(T('dashed: dark rings r_m = √(mλR)') + (S.illum === 'white' ? ' (λ = 589 nm)' : ''), r.x + r.w - 12, r.y + 15, c.accent2, 10.5, 'right', 'middle', '600');
+      if (r.w > 430) OV.text(T(S.gap0 > 0 ? 'dashed: dark rings where 2d = mλ' : 'dashed: dark rings r_m = √(mλR)') + (S.illum === 'white' ? ' (λ = 589 nm)' : ''), r.x + r.w - 12, r.y + 15, c.accent2, 10.5, 'right', 'middle', '600');
       return;
     }
     /* exact reflectance (O.thinFilm) tabulated every 2 nm, interpolated for drawing */
@@ -1052,6 +1070,7 @@
       curves.push({ fn: fI, color: c.good, width: 1.4, dash: [2, 3], label: T('ideal n_F = √n_glass') });
       curves.push({ fn: fR, color: c.accent2, width: 2.4, label: 'n_F = ' + S.nf.toFixed(2) + ', d = ' + Math.round(S.arD) + ' nm' });
       ymax = 6;
+      for (i = 380; i <= 780; i += 5) ymax = Math.max(ymax, Math.ceil(fR(i) * 1.1));   /* n_F > n_glass reflects more than bare glass */
     } else {
       var mx = 0;
       for (i = 380; i <= 780; i += 5) mx = Math.max(mx, fR(i));
@@ -1102,7 +1121,7 @@
     if (S.film === 'ar') { ctx.fillStyle = c.light ? 'rgba(160,80,200,0.2)' : 'rgba(190,120,255,0.22)'; ctx.fillRect(x0, yT, dw, yB - yT); }
     OV.line(x0, yT, x1, yT, c.glassEdge, 1.5); OV.line(x0, yB, x1, yB, c.glassEdge, 1.5);
     var names = S.film === 'soap' ? [T('air'), T('soap water'), T('air')] : S.film === 'oil' ? [T('air'), T('oil'), T('water')] :
-                S.film === 'ar' ? [T('air'), 'MgF₂', T('glass')] : [T('glass (lens)'), T('air gap'), T('glass (plate)')];
+                S.film === 'ar' ? [T('air'), Math.abs(S.nf - N_MGF2) < 0.005 ? 'MgF₂' : T('coating'), T('glass')] : [T('glass (lens)'), T('air gap'), T('glass (plate)')];
     OV.text(names[0] + '  n₀ = ' + ns[0].toFixed(2), x0 + 6, ya + 10, c.muted, 10.5, 'left', 'middle', '600');
     OV.text(names[1] + '  n_F = ' + ns[1].toFixed(2), x0 + 6, (yT + yB) / 2, c.text, 10.5, 'left', 'middle', '700');
     OV.text(names[2] + '  n₂ = ' + ns[2].toFixed(2), x0 + 6, yz - 10, c.muted, 10.5, 'left', 'middle', '600');
@@ -1120,15 +1139,24 @@
     OV.pill(j2 ? 'π' : '0', ax + tl, yB + 11, j2 ? c.bad : c.good, 10.5, 'center', 0.85);
     /* text */
     var tx = stack ? x0 : x1 + 14, ty = stack ? yz + 12 : r.y + 40, lh = stack ? 14.5 : 17, fs = stack || r.w - dw - 40 < 190 ? 10 : 11;
-    function line(s, col, bold) { OV.text(s, tx, ty, col || c.text, fs, 'left', 'middle', bold ? '700' : '500'); ty += lh; }
+    /* a long (German) line wraps when the card has the height for it, else it shrinks to fit */
+    var availW = r.x + r.w - tx - 10, roomy = !stack && r.h >= 40 + 8 * lh;
+    function line(s, col, bold) {
+      var wt = bold ? '700' : '500', parts = roomy ? OV.wrap(s, fs, availW, wt) : [s], q;
+      for (q = 0; q < parts.length; q++) { OV.textFit(parts[q], tx, ty, col || c.text, fs, availW, 'left', 'middle', wt); ty += lh; }
+    }
     line('① ' + T('top surface:') + ' ' + (j1 ? T('phase jump π') : T('no jump')), c.accent2, true);
     line('② ' + T('bottom surface:') + ' ' + (j2 ? T('phase jump π') : T('no jump')), c.pink, true);
     line(T('② travels 2 n_F d further'), c.text);
     ty += 4;
-    if (S.film === 'ar') {
+    if (S.film === 'ar' && j2) {
       line(T('both jump: they cancel when'), c.muted);
       line('2 n_F d = λ/2  ⇒  n_F d = λ/4', c.warn, true);
       line(T('equal amplitudes need n_F = √(n₀ n₂)'), c.muted);
+    } else if (S.film === 'ar') {
+      line(T('only ① jumps: they add when'), c.muted);
+      line('2 n_F d = λ/2  ⇒  n_F d = λ/4', c.warn, true);
+      line(T('→ no anti-reflection for n_F > n₂'), c.muted);
     } else if (j1 !== j2) {
       line(T('one jump: d ≪ λ ⇒ ① and ② cancel'), c.muted);
       line(S.film === 'newton' ? T('→ dark centre of Newton\'s rings') : T('→ the film looks black'), c.warn, true);
@@ -1303,7 +1331,7 @@
         rows.push([T('ideal n_F = √(n₀ n₂)'), Math.sqrt(N_GLASS).toFixed(3)]);
         rows.push([T('reflected colour'), sw]);
       } else {
-        if (S.film === 'newton') { rows.push([T('probe radius r'), probeR().toFixed(3) + ' mm']); rows.push([T('first dark ring √(λR)'), Math.sqrt((S.illum === 'mono' ? S.fLam : 589) * 1e-6 * S.lensR * 1000).toFixed(3) + ' mm']); }
+        if (S.film === 'newton') { rows.push([T('probe radius r'), probeR().toFixed(3) + ' mm']); var lN = S.illum === 'mono' ? S.fLam : 589; rows.push([S.gap0 > 0 ? T('first dark ring (2d = mλ)') : T('first dark ring √(λR)'), newtonDark(Math.floor(2 * S.gap0 / lN) + 1, lN).toFixed(3) + ' mm']); }
         rows.push([T('thickness d at the probe'), Math.round(d) + ' nm', true]);
         rows.push([T('optical path difference 2 n_F d'), Math.round(2 * ns[1] * d) + ' nm']);
         if (S.illum === 'mono') rows.push([T('R at λ'), pct(filmRefl(ns[0], ns[1], ns[2], d, S.fLam))]);
@@ -1346,13 +1374,13 @@
   }
   function explainFilm(d) {
     if (S.film === 'ar') {
-      var Rm = Math.pow((N_GLASS - S.nf * S.nf) / (N_GLASS + S.nf * S.nf), 2);
+      var Rm = Math.pow((N_GLASS - N_MGF2 * N_MGF2) / (N_GLASS + N_MGF2 * N_MGF2), 2);
       return T('<b>λ/4 anti-reflection coating.</b> Both reflections (air→MgF₂, MgF₂→glass) go to a denser medium, so both jump by π and only the path 2 n_F d counts. For n_F d = λ₀/4 the two waves are half a wavelength apart and cancel. They cancel completely only if their amplitudes match, n_F = √(n₀ n₂) ≈ 1.23; MgF₂ (1.38) leaves') + ' R = ' + pct(Rm) + ' ' + T('instead of 4.3 %. Blue and red are reflected a little more, which gives coated lenses their purple sheen.');
     }
     if (S.film === 'newton') return T('<b>Newton\'s rings.</b> The air gap between the lens and the plate grows as d = r²/2R, so circles of equal thickness appear. Reflection at the bottom (air→glass) jumps by π, at the top (glass→air) it does not: at the contact point d = 0 the waves cancel and the centre is black. Dark rings lie where 2d = mλ, i.e. r_m = √(mλR); the rings crowd together outward because d grows quadratically. Press the lens (Space) and the rings run into the centre.');
     if (S.film === 'oil') return T('<b>Oil on water.</b> n_oil ≈ 1.47 lies above n_water ≈ 1.33, so only the top reflection jumps by π: like a soap film, the thinnest edge of the slick looks dark. Lines of equal colour are lines of equal thickness, so the slick is its own contour map. Beyond about 1 µm all colours overlap and the film looks colourless.') + ' d = ' + Math.round(d) + ' nm.';
     if (d < 40) return T('<b>Black film.</b> Here the film is only a few nanometres thick. The front reflection (air→water) jumps by π, the back one (water→air) does not, so for d ≪ λ the two waves cancel for every colour: the top of an old soap film looks black, just before it bursts.');
-    if (S.illum === 'mono') return T('<b>Monochromatic light.</b> Dark bands appear wherever 2 n_F d = m λ: one band every Δd = λ/(2 n_F) ≈ 220 nm. They are contours of equal thickness, crowded where the film thickens quickly.');
+    if (S.illum === 'mono') return T('<b>Monochromatic light.</b> Dark bands appear wherever 2 n_F d = m λ: one band every Δd = λ/(2 n_F) ≈') + ' ' + Math.round(S.fLam / (2 * O.nWater(S.fLam))) + ' nm. ' + T('They are contours of equal thickness, crowded where the film thickens quickly.');
     return T('<b>Draining soap film.</b> Gravity pulls the water down, so the film is wedge-shaped: thin at the top, thick at the bottom. Each thickness reflects a different mixture of wavelengths: horizontal bands of interference colour. With time the film thins, the bands slide downward and the black film grows from the top. Below about 1 µm the colours wash out into white.') + ' d = ' + Math.round(d) + ' nm.';
   }
   function explainSpatial(V, w0) {
@@ -1376,7 +1404,7 @@
       if (!LAY) return false;
       if (S.view === 'mich') {
         var M = LAY.mich;
-        if (M && Math.abs(x - M.m1x) < 22 && Math.abs(y - M.cy) < 52) { drag = 'm1'; return true; }
+        if (M && Math.abs(x - M.m1x) < 22 && Math.abs(y - M.cy) < 52) { drag = { k: 'm1', off: x - M.m1x }; return true; }
         if (M && Math.abs(x - M.cx) < 40 && Math.abs(y - M.m2y) < 24) { drag = { k: 'm2', x: x, a: S.alpha }; return true; }
         if (inRect(LAY.gr, x, y) && GR) { drag = 'plot'; pointer.move(x, y); return true; }
         return false;
@@ -1397,7 +1425,7 @@
     },
     move: function (x, y) {
       if (!drag) return;
-      if (drag === 'm1') { var M = LAY.mich; setD((x - (M.cx + M.armR)) / M.travel * S.span); }
+      if (drag.k === 'm1') { var M = LAY.mich; setD((x - drag.off - (M.cx + M.armR)) / M.travel * S.span); }
       else if (drag.k === 'm2') { S.alpha = clamp(Math.round(drag.a + (x - drag.x) * 4), 0, 400); syncSlider(ctl.ifAlpha, S.alpha); render(); }
       else if (drag === 'plot') setD(GR.iX(x));
       else if (drag === 'airy') setDelta(FPG.iX(x) * PI);
@@ -1693,6 +1721,7 @@
     refresh: function () { if (ctl.ifPlay) { syncAll(); syncPlay(); fillPresets(); refreshRows(); } },
     enter: function () { OV.setPointer(pointer); OV.setRender(render); syncPlay(); render(); },
     togglePlay: togglePlay,
+    resetView: function () { S.span = defaultSpan(S.src); boundD(); render(); },   /* undo the wheel zoom of the interferogram */
     frame: frame
   });
 
@@ -1719,6 +1748,19 @@
       if (Math.abs((a + b) / 2 / guess - 1) > 1e-6 || f((a + b) / 2) > 1e-12) okN = false;
     }
     ok('Interference: Newton dark rings of the rendered reflectance at r_m = √(mλR)', okN);
+    /* lifted lens: the marked dark rings follow 2(r²/2R + d₀) = mλ */
+    var keepGap = S.gap0, keepLens = S.lensR, okG = true;
+    S.gap0 = 147; S.lensR = 1.2;
+    for (m = 1; m <= 4; m++) if (filmRefl(N_GLASS, 1, N_GLASS, newtonD(newtonDark(m, lamN)), lamN) > 1e-12) okG = false;
+    okG = okG && approx(newtonDark(1, lamN), Math.sqrt((lamN - 294) * 1e-6 * 1200), 1e-12);
+    S.gap0 = keepGap; S.lensR = keepLens;
+    ok('Interference: Newton dark-ring markers stay on the minima when the lens is lifted', okG);
+    /* Airy peak: T = ½ at ±FWHM/2; the cell average of T (ring image) equals the numerical mean */
+    var Fm = Fcoef(0.97), nm = 0, km;
+    for (km = 0; km < 20000; km++) nm += O.fabryPerot(0.97, 0.02 - 0.5 + (km + 0.5) / 20000) / 20000;
+    var nm2 = 0; for (km = 0; km < 20000; km++) nm2 += O.fabryPerot(0.97, 3.1 - 0.3 + 0.6 * (km + 0.5) / 20000) / 20000;
+    ok('Interference: Airy FWHM marker ends at T = ½, cell-averaged ring intensity = numerical mean',
+      approx(O.fabryPerot(0.8, fwhmDelta(0.8) / 2), 0.5, 1e-12) && approx(airyMean(Fm, 0.02, 0.5), nm, 1e-6) && approx(airyMean(Fm, 3.1, 0.3), nm2, 1e-9) && approx(airyMean(Fm, 0.7, 0), O.fabryPerot(0.97, 0.7), 1e-12));
     /* λ/4 MgF₂ on glass: exact thin-film reflectance at the design wavelength */
     var nf = 1.38, ng = 1.52, l0 = 550, dq = l0 / (4 * nf), Rq = O.thinFilm(1, nf, ng, dq, l0, 0).R, Rform = Math.pow((ng - nf * nf) / (ng + nf * nf), 2);
     ok('Interference: λ/4 MgF₂ coating R(λ₀) = ((n₀n₂ − n_F²)/(n₀n₂ + n_F²))², fast film formula = O.thinFilm',

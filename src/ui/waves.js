@@ -78,7 +78,7 @@
     if (state.mode !== 'waves' || !cur.waves) return;
     var cw = cur.waves, L = state.wvL, t = state.wvT, i, n;
     var curves = [], stats, formula, amps;
-    if (state.wvGhost) curves.push({ pts: cw.ghost, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.5 });
+    if (state.wvGhost) curves.push({ pts: cw.ghost, color: K.ref('ref'), op: 0.5 });
     if (state.wvEq === 'heat') {
       var rh = VF.Waves.heat(cw.a, state.wvD, L, t, 320);
       var hp = []; for (i = 0; i < rh.x.length; i++) hp.push([rh.x[i], rh.u[i]]);
@@ -114,8 +114,8 @@
     setStats(stats);
     if (dom.wvSpectrum) {
       if (state.wvSpectrum) {
-        var html = '', K = Math.min(amps.length, 42);
-        for (n = 0; n < K; n++) {
+        var html = '', nBars = Math.min(amps.length, 42);   /* not "K": that is the kit, used above */
+        for (n = 0; n < nBars; n++) {
           var h = Math.max(1, Math.round(100 * Math.abs(amps[n]) / cw.amax));
           html += '<div class="spec-bar" title="n=' + (n + 1) + '" style="height:' + h + '%"></div>';
         }

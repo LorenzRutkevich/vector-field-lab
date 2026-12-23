@@ -98,8 +98,8 @@
       '<b>λ/2-Plättchen.</b> Eine Verzögerung um eine halbe Periode kehrt das Vorzeichen der langsamen Komponente um: Die Polarisation wird an der schnellen Achse gespiegelt. Lineares Licht unter α verlässt es unter 2θ − α, und zirkulares Licht kehrt seine Händigkeit um.',
     '<b>Optical activity.</b> A chiral medium has slightly different indices for left- and right-circular light. Linear light is their sum, and the phase lag between them turns the plane of polarisation by β = π(n_L − n_R)d/λ.':
       '<b>Optische Aktivität.</b> Ein chirales Medium hat leicht verschiedene Brechungsindizes für links- und rechtszirkulares Licht. Lineares Licht ist ihre Summe, und der Phasenunterschied zwischen beiden dreht die Polarisationsebene um β = π(n_L − n_R)d/λ.',
-    '<b>Malus\' law.</b> A polariser keeps only the component of E along its axis: E → E cos θ, so the intensity drops as I = I₀ cos²θ. The curve below sweeps the angle of the last element.':
-      '<b>Gesetz von Malus.</b> Ein Polarisator behält nur die Komponente von E längs seiner Achse: E → E cos θ, die Intensität fällt also wie I = I₀ cos²θ. Die Kurve unten fährt den Winkel des letzten Elements ab.',
+    '<b>Malus\' law.</b> A polariser keeps only the component of E along its axis: E → E cos θ, so the intensity drops as I = I₀ cos²θ. The curve above sweeps the angle of the last element.':
+      '<b>Gesetz von Malus.</b> Ein Polarisator behält nur die Komponente von E längs seiner Achse: E → E cos θ, die Intensität fällt also wie I = I₀ cos²θ. Die Kurve oben fährt den Winkel des letzten Elements ab.',
     '<b>Jones calculus.</b> The state is a complex 2-vector J = (E_x, E_y); every element is a 2×2 matrix, and the system is their product in order. Amplitude ratio and relative phase of the two components fix the polarisation ellipse; the intensity is |J|².':
       '<b>Jones-Formalismus.</b> Der Zustand ist ein komplexer 2-Vektor J = (E_x, E_y); jedes Element ist eine 2×2-Matrix, und das System ist ihr Produkt in Reihenfolge. Amplitudenverhältnis und relative Phase der beiden Komponenten legen die Polarisationsellipse fest; die Intensität ist |J|².',
     /* panel */
@@ -114,6 +114,7 @@
     'retardance δ (°)': 'Verzögerung δ (°)',
     'Element': 'Element',
     'axis angle θ (°)': 'Achsenwinkel θ (°)',
+    'rotation angle β (°)': 'Drehwinkel β (°)',
     'from horizontal': 'gegen die Horizontale',
     'E-field arrows': 'E-Feld-Pfeile',
     'tip curve (helix / sine)': 'Spitzenkurve (Schraube / Sinus)',
@@ -384,6 +385,7 @@
   }
   function update() {
     if (!G) return;
+    viz.invalidate();                  /* the arrows below are moved in place: tell the renderer the picture changed */
     var segs = G.segs, b = G.bounds, i, wt = 2 * Math.PI * S.t;
     var cnt = [], k2;
     for (k2 = 0; k2 < G.tips.length; k2++) cnt.push(0);
@@ -432,7 +434,7 @@
     var cv = ctl.plSphere; if (!cv) return;
     var w = cv.parentNode.clientWidth || 300, h = 230, c = sizeCanvas(cv, w, h), col = OV.col();
     c.clearRect(0, 0, w, h);
-    var R = 86, cx = w / 2, cy = h / 2 + 4, az = -0.75, el = 0.32;
+    var R = 80, cx = w / 2, cy = h / 2 - 5, az = -0.75, el = 0.32;
     /* orthographic projection: S1 → x-ish, S2 → depth, S3 → up */
     function P(s) {
       var x = s[0] * Math.cos(az) - s[1] * Math.sin(az), yv = s[0] * Math.sin(az) + s[1] * Math.cos(az);
@@ -515,6 +517,7 @@
     if (re === 0) return fmt(Math.round(im * 1000) / 1000) + 'i';
     return fmt(Math.round(re * 1000) / 1000) + (im < 0 ? '−' : '+') + fmt(Math.round(Math.abs(im) * 1000) / 1000) + 'i';
   }
+  function sfmt(v) { return fmt(Math.abs(v) < 5e-4 ? 0 : v); }   /* rounding noise such as 5.55e-17 reads 0 */
   function readout() {
     if (!ctl.plReadout) return;
     var segs = chain(), els = activeEls(), rows = [], i;
@@ -528,7 +531,7 @@
       var st = O.stokes(last.J);
       html += '<div class="ro-sub">' + T('Output') + '</div>' + OV.roGrid([
         ['J_out', '(' + cfmt(last.J[0]) + ', ' + cfmt(last.J[1]) + ')'],
-        ['Stokes S₁,S₂,S₃ / S₀', fmt(st[1] / st[0]) + ', ' + fmt(st[2] / st[0]) + ', ' + fmt(st[3] / st[0])]
+        ['Stokes S₁,S₂,S₃ / S₀', sfmt(st[1] / st[0]) + ', ' + sfmt(st[2] / st[0]) + ', ' + sfmt(st[3] / st[0])]
       ]);
     }
     if (els.length) {
@@ -548,7 +551,7 @@
     for (i = 0; i < els.length; i++) if (els[i].type === 'qwp' && Math.abs(Math.abs(chi) - 45) < 1) return T('<b>Circular light.</b> The λ/4 plate delays the slow component by a quarter period; equal fast and slow amplitudes then add to an E-vector of constant length that rotates once per period. Frozen in time it is a helix along the beam. Here it is') + ' ' + (chi > 0 ? T('LEFT-circular') : T('RIGHT-circular')) + ' ' + T('(Gross: clockwise for an observer facing the wave = right).');
     for (i = 0; i < els.length; i++) if (els[i].type === 'hwp') return T('<b>Half-wave plate.</b> A delay of half a period flips the sign of the slow component: the polarisation is mirrored at the fast axis. Linear light at α leaves at 2θ − α, and circular light reverses its handedness.');
     for (i = 0; i < els.length; i++) if (els[i].type === 'rot') return T('<b>Optical activity.</b> A chiral medium has slightly different indices for left- and right-circular light. Linear light is their sum, and the phase lag between them turns the plane of polarisation by β = π(n_L − n_R)d/λ.');
-    if (npol >= 1 && Math.abs(chi) < 1) return T('<b>Malus\' law.</b> A polariser keeps only the component of E along its axis: E → E cos θ, so the intensity drops as I = I₀ cos²θ. The curve below sweeps the angle of the last element.');
+    if (npol >= 1 && Math.abs(chi) < 1) return T('<b>Malus\' law.</b> A polariser keeps only the component of E along its axis: E → E cos θ, so the intensity drops as I = I₀ cos²θ. The curve above sweeps the angle of the last element.');
     return T('<b>Jones calculus.</b> The state is a complex 2-vector J = (E_x, E_y); every element is a 2×2 matrix, and the system is their product in order. Amplitude ratio and relative phase of the two components fix the polarisation ellipse; the intensity is |J|².');
   }
 
@@ -627,6 +630,10 @@
       r.sel.value = e.type; syncSlider(r.ang, e.ang); syncSlider(r.del, e.delta);
       r.delBox.style.display = e.type === 'ret' ? '' : 'none';
       r.angBox.style.display = e.type === 'none' ? 'none' : '';
+      /* a rotator has no axis: its one number is the angle it turns the plane by */
+      var lab = r.angBox.querySelector('.ctl-label'), isRot = e.type === 'rot';
+      if (lab && lab.firstChild) lab.firstChild.nodeValue = T(isRot ? 'rotation angle β (°)' : 'axis angle θ (°)');
+      if (lab && lab.lastChild !== lab.firstChild) lab.lastChild.style.display = isRot ? 'none' : '';
     }
   }
   function applyPreset(p) {
@@ -650,7 +657,12 @@
   }
   function syncPlay() { if (!ctl.plPlay) return; ctl.plPlay.textContent = S.playing ? T('❚❚ Pause') : T('▶ Animate'); ctl.plPlay.classList.toggle('active', S.playing); }
   function togglePlay() { S.playing = !S.playing; syncPlay(); }
-  function resetView() { viz.controls.setView({ theta: -0.72, phi: 1.2, radius: 12.5, target: new THREE.Vector3(0.9, 0, -0.2) }); }
+  /* the bench is long and low: on a narrow or portrait view the camera steps
+     back until source and screen both fit (the distance was tuned for ~1.3:1) */
+  function resetView() {
+    var asp = (viz.camera && viz.camera.aspect) || 1.3;
+    viz.controls.setView({ theta: -0.72, phi: 1.2, radius: 12.5 * Math.max(1, 1.3 / asp), target: new THREE.Vector3(0.9, 0, -0.2) });
+  }
 
   K.lab({
     key: 'polar', label: 'Polarization',
@@ -659,7 +671,8 @@
     enter: function () {
       viz.setHelpersVisible(false);
       K.hideColorbar();
-      resetView(); syncPlay();
+      if (!G) resetView();             /* not on a theme / language switch (no leave in between) */
+      syncPlay();
       changed();
     },
     leave: function () { viz.setHelpersVisible(state.showHelpers !== false); G = null; },
@@ -691,7 +704,7 @@
     ok('Polarization: (1, −i)/√2 is right-circular (χ = −45°, Gross)', approx(r.chi / DEG, -45, 1e-9));
     var rot = run('lin', 10, [['rot', 25]]);
     ok('Polarization: rotator turns 10° into 35°', approx(O.ellipse(rot.J).psi / DEG, 35, 1e-9));
-    var restore = JSON.parse(keep); for (var k in restore) S[k] = restore[k];
+    var restore = JSON.parse(keep); for (var k in restore) if (k !== 'els') S[k] = restore[k];   /* the panel's controls hold S.els */
   });
 
 })(window.VF = window.VF || {});

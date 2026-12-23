@@ -43,6 +43,9 @@
   }
   function logJ(u) {
     var N = u.length, u0 = u[0], w = new Array(N); w[0] = Math.log(u0);
+    /* outside the domain there is no derivative either: the formal 1/u would print
+       a "gradient" and a Taylor polynomial at a point where f itself is undefined */
+    if (!(u0 > 0)) { for (var q = 1; q < N; q++) w[q] = NaN; return w; }
     for (var k = 1; k < N; k++) { var s = k * u[k]; for (var j = 1; j < k; j++) s -= (k - j) * u[j] * w[k - j]; w[k] = s / (k * u0); }
     return w;
   }

@@ -22,8 +22,29 @@
     { name: 'hyperbolic flyby', p: 2, r0: 2, vf: 1.7 },
     { name: 'precessing (p = 2.3) ▶', p: 2.3, r0: 2, vf: 0.8 }
   ];
+  /* The path ahead from the start values: one revolution of a closed orbit
+     (p = 2), three turns of a rosette, or the way out / in of an orbit that
+     escapes or falls. Drawn faintly behind the trail, so the sliders show what
+     they do before ▶ is pressed, and the view is sized for the whole orbit
+     instead of zooming out while the planet climbs. */
+  function keplerAhead(k, p, s0) {
+    var s = { x: s0.x, y: s0.y, vx: s0.vx, vy: s0.vy }, pts = [[s.x, s.y]], maxR = 0, n = 0;
+    var ang = 0, prev = Math.atan2(s.y, s.x), turns = (p === 2 ? 1 : 3) * 2 * Math.PI + 0.05, r, ts, th, d;
+    while (n++ < 6000 && Math.abs(ang) < turns) {
+      r = Math.sqrt(s.x * s.x + s.y * s.y);
+      if (r > maxR) maxR = r;
+      ts = Math.sqrt(Math.pow(r, p + 1) / k);          /* the local orbital time scale 1/ω(r) */
+      if (r > 14 || !(ts > 1e-6)) break;                /* gone, or falling into the centre */
+      s = VF.Kepler.step(k, p, s, 0.02 * ts);
+      th = Math.atan2(s.y, s.x); d = th - prev; ang += Math.atan2(Math.sin(d), Math.cos(d)); prev = th;
+      pts.push([s.x, s.y]);
+    }
+    return { pts: pts, maxR: maxR };
+  }
+  function fmtE(e) { return fmt(Math.abs(e) < 1e-9 ? 0 : e); }   /* a circle has e = 0, not 4.83e-14 */
   function keplerInit() {
-    cur.kepler = { s: { x: state.kpR0, y: 0, vx: 0, vy: state.kpV0 }, trail: [[state.kpR0, 0]], t: 0, maxR: state.kpR0, A0: null };
+    var s0 = { x: state.kpR0, y: 0, vx: 0, vy: state.kpV0 }, ahead = keplerAhead(state.kpK, state.kpP, s0);
+    cur.kepler = { s: s0, trail: [[state.kpR0, 0]], t: 0, maxR: Math.max(state.kpR0, Math.min(ahead.maxR, 6)), A0: null, ahead: ahead.pts };
     var inv = VF.Kepler.invariants(state.kpK, state.kpP, cur.kepler.s);
     cur.kepler.A0 = Math.atan2(inv.Ay, inv.Ax);
     cur.kepler.Aprev = cur.kepler.A0; cur.kepler.Acum = 0;   /* unwrapped LRL turn since t = 0 */
@@ -37,6 +58,7 @@
     var inv = VF.Kepler.invariants(state.kpK, state.kpP, kp.s);
     if (state.kpView === 'orbit') {
       var Rv = Math.max(3, kp.maxR * 1.25), curves = [], markers = [], arrows = [];
+      if (kp.ahead && kp.ahead.length > 1) curves.push({ pts: kp.ahead, color: K.ref(), op: 0.75, w: 1.25, still: true });   /* never changed in place: keplerInit() makes a new one */
       curves.push({ pts: kp.trail, color: 0x4cc9f0, op: 0.9 });
       markers.push({ x: 0, y: 0, color: 0xffd166, r: 0.03 });
       markers.push({ x: kp.s.x, y: kp.s.y, color: 0x4cc9f0, r: 0.02 });
@@ -44,7 +66,7 @@
       arrows.push({ x0: kp.s.x, y0: kp.s.y, x1: kp.s.x + kp.s.vx * vsc, y1: kp.s.y + kp.s.vy * vsc, color: 0x63e6a0, op: 0.95 });
       if (state.kpP === 2 && inv.Amag > 1e-9)
         arrows.push({ x0: 0, y0: 0, x1: inv.Ax / state.kpK * Rv * 0.45, y1: inv.Ay / state.kpK * Rv * 0.45, color: 0xff5cc8, op: 0.9 });
-      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves, markers: markers, arrows: arrows });
+      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves, markers: markers, arrows: arrows, equal: true });   /* an ellipse's shape IS the physics */
     } else {
       var rmax = Math.max(6, kp.maxR * 1.6), NV = 240, vp = [], i, vmin = Infinity, vmax = -Infinity;
       for (i = 1; i <= NV; i++) {
@@ -62,7 +84,7 @@
     }
     setFormula('F = −k r̂ / r<sup>' + fmt(state.kpP) + '</sup> &nbsp;·&nbsp; V_eff = L²/2r² + V(r)');
     setStats('E = ' + fmt(inv.E) + ' · L = ' + fmt(inv.L) +
-      (inv.a ? ' · a = ' + fmt(inv.a) + ' · e = ' + fmt(inv.e) + ' · T = ' + fmt(inv.T) : (inv.e != null ? ' · e = ' + fmt(inv.e) : '')) +
+      (inv.a ? ' · a = ' + fmt(inv.a) + ' · e = ' + fmtE(inv.e) + ' · T = ' + fmt(inv.T) : (inv.e != null ? ' · e = ' + fmtE(inv.e) : '')) +
       ' · t = ' + fmt(kp.t));
     keplerReadout(inv);
   }
@@ -70,10 +92,11 @@
     if (!dom.kpReadout || !cur.kepler) return;
     var kp = cur.kepler, html = '';
     html += '<div class="ro-line"><span>E</span><b>' + fmt(inv.E) + '</b><span>L</span><b>' + fmt(inv.L) + '</b></div>';
+    if (kp.done) html += '<div class="hint-bad">' + T('The run has ended: the planet escaped or fell into the centre. ▶ starts it again.') + '</div>';
     if (state.kpP === 2) {
       html += '<div class="ro-sub">' + T('Laplace–Runge–Lenz vector (magenta, points to the perihelion)') + '</div>';
       html += '<div class="ro-vec">A = (' + fmt(inv.Ax) + ', ' + fmt(inv.Ay) + ') &nbsp;·&nbsp; e = |A|/k = ' + fmt(inv.Amag / state.kpK) + '</div>';
-      if (inv.a) html += '<div class="hint-good">' + T('Kepler’s laws: 1) an ellipse with the force centre in one focus (e = ') + fmt(inv.e) + T('); 2) dA/dt = L/2 = ') + fmt(inv.L / 2) + T(', constant, equal areas in equal times; 3) T² = 4π²a³/k, here T = ') + fmt(inv.T) + '.</div>';
+      if (inv.a) html += '<div class="hint-good">' + T('Kepler’s laws: 1) an ellipse with the force centre in one focus (e = ') + fmtE(inv.e) + T('); 2) dA/dt = L/2 = ') + fmt(inv.L / 2) + T(', constant, equal areas in equal times; 3) T² = 4π²a³/k, here T = ') + fmt(inv.T) + '.</div>';
       else html += '<div class="muted small">' + T('E ≥ 0: an unbound orbit (parabola / hyperbola), the flyby of a comet.') + '</div>';
     } else {
       var dphi = kp.Acum || 0;          /* accumulated in frame(): no ±2π jumps, counts full turns */
@@ -81,9 +104,13 @@
       html += '<div class="ro-line"><span>' + T('perihelion advance') + '</span><b>' + fmt(dphi) + ' rad</b></div>';
     }
     html += '<div class="muted small">' + T('Kepler’s 2nd law holds for EVERY central force (it is conservation of L); the 1st and 3rd are special to 1/r². Switch to the V_eff view to read the turning points where E = V_eff.') + '</div>';
-    dom.kpReadout.innerHTML = html;
+    html = '<div class="muted small">' + T('Grey: the path ahead from these start values. Blue: the path travelled.') + '</div>' + html;
+    if (html !== kp.html || dom.kpReadout.firstChild === null) { dom.kpReadout.innerHTML = html; kp.html = html; }   /* not on every frame: E and L are constants of the motion */
   }
-  function toggleKeplerPlay() { state.kpPlaying = !state.kpPlaying; ctl.kpPlay.textContent = state.kpPlaying ? T('❚❚ Pause') : T('▶ Orbit'); ctl.kpPlay.classList.toggle('active', state.kpPlaying); }
+  function toggleKeplerPlay() {
+    if (!state.kpPlaying && cur.kepler && cur.kepler.done) keplerInit();   /* a finished run (escaped / fell in) starts over */
+    state.kpPlaying = !state.kpPlaying; ctl.kpPlay.textContent = state.kpPlaying ? T('❚❚ Pause') : T('▶ Orbit'); ctl.kpPlay.classList.toggle('active', state.kpPlaying);
+  }
   function buildKeplerPanel() {
     var panel = mk('div', { 'class': 'panel-body' });
     panel.appendChild(mk('div', { 'class': 'note', text: T('A planet (m = 1) under the central force F = −k r̂/r^p. For p = 2 the orbit is a closed conic and the Laplace–Runge–Lenz vector freezes the perihelion; nudge p away from 2 and the ellipse starts to precess. Bertrand’s theorem, live.') }));
@@ -136,6 +163,9 @@
       var tgt5 = 4 * state.kpSpeed * 0.006 * Math.max(0.15, Math.min(1, rr5)), el5 = 0, ns5 = 0;
       while (el5 < tgt5 && ns5 < 4000) {
         var r6 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
+        /* fall into the centre (p near 3 with L² < k): the local time scale drops
+           below the step floor, and stepping on would pump energy in without bound */
+        if (0.006 * Math.sqrt(Math.pow(r6, state.kpP + 1) / state.kpK) < 1e-9) { kpq.done = true; break; }
         var dt5 = Math.min(tgt5 - el5, Math.max(1e-9, 0.006 * Math.min(1, Math.sqrt(Math.pow(r6, state.kpP + 1) / state.kpK))));
         kpq.s = VF.Kepler.step(state.kpK, state.kpP, kpq.s, dt5);
         kpq.t += dt5; el5 += dt5; ns5++;
@@ -146,7 +176,8 @@
       if (kpq.trail.length > 2600) kpq.trail.shift();
       var rn5 = Math.sqrt(kpq.s.x * kpq.s.x + kpq.s.y * kpq.s.y);
       if (rn5 > kpq.maxR) kpq.maxR = rn5;
-      if (rn5 > 60) toggleKeplerPlay();               /* escaped far beyond view: pause AND reset the button */
+      if (rn5 > 60) kpq.done = true;                  /* escaped far beyond view */
+      if (kpq.done) toggleKeplerPlay();               /* the run is over: pause AND reset the button */
       renderKepler();
     }
   });

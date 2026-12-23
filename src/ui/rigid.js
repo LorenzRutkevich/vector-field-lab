@@ -59,6 +59,7 @@
         viz.rigidCompound([], [0, 0, 0], {});
         viz.clearFunc();
         if (dom.rgReadout) dom.rgReadout.innerHTML = '<div class="muted small">' + T('no parts with mass: add one below.') + '</div>';
+        setFormula('I ω̇ = (Iω) × ω'); setStats(T('no parts with mass: add one below.'));   /* not the last body's I, 2T, |L| */
         return;
       }
     }

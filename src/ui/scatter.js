@@ -27,6 +27,12 @@
   ];
   var scTimer = null;
   function requestScatter() { if (scTimer) clearTimeout(scTimer); scTimer = setTimeout(scCompute, 300); }
+  /* View half-height and launch radius. The plot has equal axes, so a wide
+     window shows more than ±Rv across: rays are launched from beyond that,
+     beyond the beam and beyond the head-on turning point (a ray started inside
+     the forbidden region r < r0 would be nonsense). */
+  function scViewR(r0) { return Math.max(6, 1.35 * state.scBmax, isFinite(r0) && r0 > 0 ? 1.2 * r0 : 0); }
+  function scLaunchR(r0) { return Math.max(14, 2.4 * scViewR(r0)); }
   function scCompute() {
     if (state.mode !== 'scatter') return;
     var c = pcompile(state.scV);
@@ -35,12 +41,12 @@
     var Vfn = function (r) { return c.fn(r, 0, 0, 0); };
     var E = state.scE, bmax = state.scBmax;
     var probe = VF.Scatter.deflection(Vfn, E, bmax / 2);
-    if (probe.noBeam) { setError('V(r) must fall to 0 at large r: a scattering beam needs free particles far away.'); return; }
+    if (probe.noBeam) { setError(T('V(r) must fall to 0 at large r: a scattering beam needs free particles far away.')); return; }
     setError(null);
-    var R0 = Math.max(14, 2.2 * bmax), nR = Math.round(state.scRays), rays = [], i;
+    var r0h = VF.Scatter.headOn(Vfn, E), R0 = scLaunchR(r0h), nR = Math.round(state.scRays), rays = [], i;
     for (i = 0; i < nR; i++) {
       var b = -bmax + 2 * bmax * i / (nR - 1);
-      var tr = VF.Scatter.trajectory(Vfn, E, b, { R0: R0 });
+      var tr = VF.Scatter.trajectory(Vfn, E, b, { R0: R0, asym: true });
       tr.b = b; tr._ti = 0;
       rays.push(tr);
     }
@@ -50,7 +56,7 @@
     cur.scatter = {
       Vfn: Vfn, rays: rays, Tmax: Tmax, tb: tb,
       cross: VF.Scatter.crossSection(tb),
-      r0: VF.Scatter.headOn(Vfn, E)
+      r0: r0h
     };
     if (ctl.scAnnoBS) {                                /* keep the annotated-b slider inside the beam */
       ctl.scAnnoBS.input.max = bmax;
@@ -65,13 +71,13 @@
   function scAnnoCompute() {
     if (!cur.scatter) return;
     if (!state.scAnno) { cur.scatter.anno = null; return; }
-    var Vfn = cur.scatter.Vfn, b = state.scAnnoB, R0 = Math.max(14, 2.2 * state.scBmax);
+    var Vfn = cur.scatter.Vfn, b = state.scAnnoB, R0 = scLaunchR(cur.scatter.r0);
     var dbV = 0.05 * state.scBmax;                   /* visible beam-tube half-width b ± db */
     cur.scatter.anno = {
       b: b, dbV: dbV,
-      tr: VF.Scatter.trajectory(Vfn, state.scE, b, { R0: R0 }),
-      trLo: VF.Scatter.trajectory(Vfn, state.scE, Math.max(0.02, b - dbV), { R0: R0 }),
-      trHi: VF.Scatter.trajectory(Vfn, state.scE, b + dbV, { R0: R0 }),
+      tr: VF.Scatter.trajectory(Vfn, state.scE, b, { R0: R0, asym: true }),
+      trLo: VF.Scatter.trajectory(Vfn, state.scE, Math.max(0.02, b - dbV), { R0: R0, asym: true }),
+      trHi: VF.Scatter.trajectory(Vfn, state.scE, b + dbV, { R0: R0, asym: true }),
       defl: VF.Scatter.deflection(Vfn, state.scE, b),
       sig: VF.Scatter.dSigma(Vfn, state.scE, b)      /* per-ray Wirkungsquerschnitt */
     };
@@ -138,12 +144,12 @@
       setFormula(T('Differential cross-section') + ' &nbsp; dσ/dΩ = (b/sin θ)·|db/dθ| &nbsp;·&nbsp; V(r) = <b>' + esc(state.scV) + '</b>' + (pr && pr.analytic ? ' &nbsp;·&nbsp; <span style="color:#63e6a0">' + T('green = analytic') + '</span>' : ''));
       setStats('E = ' + fmt(state.scE) + ' · ' + T('dots: computed from Θ(b) · spikes = rainbow angles (dθ/db = 0)'));
     } else {
-      var Rv = Math.max(6, 1.35 * state.scBmax), curves2 = [], markers2 = [], cm = VF.Colormaps.get('plasma');
+      var Rv = scViewR(sc.r0), curves2 = [], markers2 = [], cm = VF.Colormaps.get('plasma');
       for (i = 0; i < sc.rays.length; i++) {
         var ray = sc.rays[i], rp = [];
         for (j = 0; j < ray.pts.length; j++) {
           var p = ray.pts[j];
-          rp.push((Math.abs(p[0]) <= Rv && Math.abs(p[1]) <= Rv) ? p : [NaN, NaN]);
+          rp.push(p);                                  /* render2D clips to the plot */
         }
         curves2.push({ pts: rp, color: cmHex(cm, 0.15 + 0.75 * Math.abs(ray.b) / state.scBmax), op: 0.85 });
       }
@@ -151,22 +157,22 @@
       if (sc.r0 > 0.03 && isFinite(sc.r0)) {
         var cp = [];
         for (i = 0; i <= 64; i++) cp.push([sc.r0 * Math.cos(i / 64 * 2 * Math.PI), sc.r0 * Math.sin(i / 64 * 2 * Math.PI)]);
-        curves2.push({ pts: cp, color: isLight() ? 0x9aa7bd : 0x59667f, op: 0.6 });
+        curves2.push({ pts: cp, color: K.ref('ref'), op: 0.6 });
       }
       markers2.push({ x: 0, y: 0, color: 0xff5cc8, r: 0.014 });
       /* annotated ray: Stoßparameter b, Streuwinkel θ, closest approach r_min */
       if (state.scAnno && sc.anno && sc.anno.tr.pts.length > 2) {
-        var an = sc.anno, hiCol = isLight() ? 0x1b2330 : 0xffffff;
+        var an = sc.anno, hiCol = K.ref('ink');
         /* annotation colours: the dark-theme pastels wash out on white */
         var aC = isLight() ? 0x0a7ea4 : 0x4cc9f0, aG = isLight() ? 0x168a4f : 0x63e6a0, aY = isLight() ? 0xb7791f : 0xffd166;
         var ap = [];
         for (j = 0; j < an.tr.pts.length; j++) {
           var q2 = an.tr.pts[j];
-          ap.push((Math.abs(q2[0]) <= Rv && Math.abs(q2[1]) <= Rv) ? q2 : [NaN, NaN]);
+          ap.push(q2);
         }
         curves2.push({ pts: ap, color: hiCol, op: 1 });
         /* undeflected continuation (dashed feel via low opacity) */
-        curves2.push({ pts: [[-Rv, an.b], [Rv, an.b]], color: hiCol, op: 0.22 });
+        curves2.push({ pts: [[-4 * Rv, an.b], [4 * Rv, an.b]], color: hiCol, op: 0.22 });
         /* the beam TUBE b ± db, what the cross-section actually measures:
            the annulus 2πb·db of beam area spreading into the ring 2π·sinθ·dθ */
         var tubeEnds = [];
@@ -176,7 +182,7 @@
             var tp2 = [], tub = tubes[ti2];
             for (j = 0; j < tub.pts.length; j++) {
               var q3 = tub.pts[j];
-              tp2.push((Math.abs(q3[0]) <= Rv && Math.abs(q3[1]) <= Rv) ? q3 : [NaN, NaN]);
+              tp2.push(q3);
             }
             curves2.push({ pts: tp2, color: 0x4cc9f0, op: 0.4 });
             if (!tub.captured) tubeEnds.push(Math.atan2(tub.pts[tub.pts.length - 1][1], tub.pts[tub.pts.length - 1][0]));
@@ -243,12 +249,11 @@
           while (ry._ti < ry.ts.length - 1 && ry.ts[ry._ti + 1] < tt2) ry._ti++;
           if (tt2 <= ry.T) {
             var pp = ry.pts[ry._ti];
-            if (Math.abs(pp[0]) <= Rv && Math.abs(pp[1]) <= Rv)
-              markers2.push({ x: pp[0], y: pp[1], color: 0xffd166, r: 0.012 });
+            markers2.push({ x: pp[0], y: pp[1], color: 0xffd166, r: 0.012 });
           }
         }
       }
-      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves2, markers: markers2 });
+      viz.render2D({ xr: [-Rv, Rv], yr: [-Rv, Rv], xlabel: 'x', ylabel: 'y', curves: curves2, markers: markers2, equal: true });   /* a circle of closest approach must look like one */
       setFormula(T('Scattering beam') + ' &nbsp; E = ½v∞², ' + T('impact parameter') + ' b &nbsp;·&nbsp; V(r) = <b>' + esc(state.scV) + '</b>');
       setStats('E = ' + fmt(state.scE) + ' · ' + T('rays') + ' b ∈ [−' + fmt(state.scBmax) + ', ' + fmt(state.scBmax) + ']' + (state.scPlaying ? ' · t = ' + fmt(state.scT) : '') + ' · ' + T('grey circle: V(r) = E'));
     }
@@ -260,10 +265,10 @@
     for (i = 0; i < sc.rays.length; i++) if (sc.rays[i].captured) ncap++;
     html += '<div class="ro-line"><span>' + T('head-on closest approach r₀') + '</span><b>' + (sc.r0 === 0 ? T('0 (reaches the centre)') : (isFinite(sc.r0) ? fmt(sc.r0) : 'n/a')) + '</b></div>';
     if (state.scAnno && sc.anno) {
-      var anR = sc.anno;
+      var anR = sc.anno, thR = Math.abs(anR.defl.theta) < 1e-6 ? 0 : anR.defl.theta;   /* a ray that misses: only the quadrature residue is left */
       html += '<div class="ro-sub">' + T('annotated ray') + '</div><div class="ro-vec">' + T('impact parameter') + ' b = ' + fmt(anR.b) +
         (anR.tr.captured ? ' &nbsp;·&nbsp; <b>' + T('captured') + '</b> ' + T('(spirals in)')
-          : ' &nbsp;·&nbsp; ' + T('scattering angle') + ' θ = ' + fmt(VF.Scatter.fold(anR.defl.theta) * 180 / Math.PI) + '° (Θ = ' + fmt(anR.defl.theta) + ' rad)' +
+          : ' &nbsp;·&nbsp; ' + T('scattering angle') + ' θ = ' + fmt(VF.Scatter.fold(thR) * 180 / Math.PI) + '° (Θ = ' + fmt(thR) + ' rad)' +
             ' &nbsp;·&nbsp; r_min = ' + fmt(anR.defl.rmin)) + '</div>';
       if (anR.sig && anR.sig.ok) {
         var pr2 = ctl.scPreset, cmp = '';

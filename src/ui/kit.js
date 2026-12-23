@@ -17,6 +17,11 @@
       else if (k === 'text') e.textContent = props[k];
       else if (k === 'style') e.setAttribute('style', props[k]);
       else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), props[k]);
+      else if (k === 'title') {                       /* tooltips are text too: translate them, and let a bare "×" button say what it does */
+        var tip = T(props[k]);
+        e.setAttribute('title', tip);
+        if (tag === 'button' && !props['aria-label']) e.setAttribute('aria-label', tip);
+      }
       else e.setAttribute(k, props[k]);
     }
     if (kids) kids.forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
@@ -37,6 +42,11 @@
     var kids = [];
     if (labelText || hint) kids.push(mk('div', { 'class': 'ctl-label' }, [T(labelText || ''), hint ? mk('span', { 'class': 'hint', text: T(hint) }) : null]));
     kids.push(control);
+    /* the visible label is a plain div: give the controls it names an accessible name too */
+    if (labelText && control && control.querySelectorAll) {
+      var name = T(labelText), list = /^(INPUT|SELECT|TEXTAREA)$/.test(control.tagName) ? [control] : control.querySelectorAll('input, select');
+      for (var i = 0; i < list.length; i++) if (!list[i].getAttribute('aria-label') && list[i].type !== 'checkbox') list[i].setAttribute('aria-label', name);
+    }
     return mk('div', { 'class': 'ctl' }, kids);
   }
   /* evaluate a constant numeric expression ("pi/2", "2pi", "sqrt(2)", "-1.5") */
@@ -48,7 +58,7 @@
 
   function sliderCtl(min, max, step, val, on) {
     /* editable value box: drag the slider OR type an exact value / expression (pi/2, …) */
-    var out = mk('input', { type: 'text', 'class': 'sl-val', value: fmt(val), inputmode: 'decimal', spellcheck: 'false', title: 'type an exact value or expression (e.g. pi/2)' });
+    var out = mk('input', { type: 'text', 'class': 'sl-val', value: fmt(val), spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', title: T('type an exact value or expression (e.g. pi/2); ↑ ↓ step it') });
     var s = mk('input', { type: 'range', min: min, max: max, step: step, value: val, 'class': 'sl' });
     function clamp(v) {                              /* read live attributes: ranges can be re-bounded later (Domain ±R) */
       var lo = parseFloat(s.min), hi = parseFloat(s.max);
@@ -56,16 +66,40 @@
       if (isFinite(hi) && v > hi) v = hi;
       return v;
     }
-    s.addEventListener('input', function () { var v = parseFloat(s.value); out.value = fmt(v); on(v); });
+    /* A callback may return the value it really applied (a lab that keeps |f| ≥ 1,
+       say). The control then shows that value instead of one that is not in use. */
+    var applied = null;
+    function fire(v) {
+      var a = on(v);
+      applied = (typeof a === 'number' && isFinite(a)) ? a : null;
+      return applied === null ? v : applied;
+    }
+    s.addEventListener('input', function () {
+      var v = parseFloat(s.value), a = fire(v);
+      if (a !== v) s.value = a;
+      out.value = fmt(a);
+    });
     out.addEventListener('input', function () {
       var v = evalNum(out.value);
-      if (isFinite(v)) { var c = clamp(v); s.value = c; on(c); }   /* typed value moves the thumb + fires the callback */
+      if (isFinite(v)) { var c = clamp(v); s.value = fire(c); }    /* typed value moves the thumb + fires the callback; the text is left alone while typing */
     });
     out.addEventListener('change', function () {                    /* on blur: normalise the text to the committed value */
       var v = evalNum(out.value);
-      out.value = fmt(isFinite(v) ? clamp(v) : parseFloat(s.value));
+      out.value = fmt(isFinite(v) ? (applied === null ? clamp(v) : applied) : parseFloat(s.value));
     });
-    out.addEventListener('keydown', function (e) { if (e.key === 'Enter') out.blur(); });
+    out.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { out.blur(); return; }
+      /* ↑ / ↓ nudge by one step (Shift: ten), like a number box */
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      var st = parseFloat(s.step) || 1, v = evalNum(out.value);
+      if (!isFinite(v)) v = parseFloat(s.value);
+      v = clamp(v + (e.key === 'ArrowUp' ? 1 : -1) * st * (e.shiftKey ? 10 : 1));
+      v = Math.round(v / st) * st;                                  /* stay on the slider's grid */
+      v = clamp(Math.round(v * 1e9) / 1e9);
+      e.preventDefault();
+      v = fire(v);
+      s.value = v; out.value = fmt(v);
+    });
     return { node: mk('div', { 'class': 'slider' }, [s, out]), input: s, out: out };
   }
 
@@ -78,8 +112,8 @@
     viz.setDomain(v);
     for (var i = 0; i < rBoundSliders.length; i++) {
       var s = rBoundSliders[i];
+      var cv = parseFloat(s.input.value);            /* read BEFORE re-bounding: the browser clamps .value as soon as min/max change */
       s.input.min = -v; s.input.max = v;
-      var cv = parseFloat(s.input.value);
       if (cv < -v || cv > v) {                       /* re-clamp and push through the slider's own handler */
         s.input.value = cv < -v ? -v : v;
         s.input.dispatchEvent(new Event('input'));
@@ -198,19 +232,26 @@
     if (msg) { dom.err.textContent = '⚠ ' + msg; dom.err.classList.remove('hidden'); }
     else dom.err.classList.add('hidden');
   }
-  function setFormula(html) { dom.formula.innerHTML = html; }
-  function setStats(html) { dom.stats.innerHTML = html; }
+  /* animated labs call these every frame, mostly with the same text: only
+     touch the DOM when it actually changes */
+  var lastFormula = null, lastStats = null;
+  function setFormula(html) { if (html !== lastFormula) { lastFormula = html; dom.formula.innerHTML = html; } }
+  function setStats(html) { if (html !== lastStats) { lastStats = html; dom.stats.innerHTML = html; } }
+  /* the same for any readout: el.innerHTML = html, skipped when unchanged */
+  function setHtml(el, html) { if (el && el._html !== html) { el._html = html; el.innerHTML = html; } }
 
+  var cbShown = null, cbMap = null;
+  function setText(el, s) { if (el._text !== s) { el._text = s; el.textContent = s; } }
   function updateColorbar(map, lo, hi, label, centerZero) {
-    dom.colorbar.classList.remove('hidden');
-    dom.cbGrad.style.background = VF.Colormaps.cssGradient(map);
+    if (cbShown !== true) { cbShown = true; dom.colorbar.classList.remove('hidden'); }
+    if (cbMap !== map) { cbMap = map; dom.cbGrad.style.background = VF.Colormaps.cssGradient(map); }
     var a = centerZero ? Math.max(Math.abs(lo), Math.abs(hi)) : hi;
-    dom.cbHi.textContent = fmt(centerZero ? a : hi);
-    dom.cbMid.textContent = fmt(centerZero ? 0 : (lo + hi) / 2);
-    dom.cbLo.textContent = fmt(centerZero ? -a : lo);
-    dom.cbLabel.textContent = label || '';
+    setText(dom.cbHi, fmt(centerZero ? a : hi));
+    setText(dom.cbMid, fmt(centerZero ? 0 : (lo + hi) / 2));
+    setText(dom.cbLo, fmt(centerZero ? -a : lo));
+    setText(dom.cbLabel, label || '');
   }
-  function hideColorbar() { dom.colorbar.classList.add('hidden'); }
+  function hideColorbar() { if (cbShown !== false) { cbShown = false; dom.colorbar.classList.add('hidden'); } }
 
   /* ---- geometry helpers --------------------------------------------------- */
   function domain() { return { min: [-state.R, -state.R, -state.R], max: [state.R, state.R, state.R] }; }
@@ -230,7 +271,8 @@
   var exprEnterFallback = null;
   function onExprEnter(fn) { exprEnterFallback = fn; }
   function exprInput(val, on, onEnter) {
-    var inp = mk('input', { type: 'text', 'class': 'expr', value: val, spellcheck: 'false', autocomplete: 'off' });
+    /* autocapitalize off: a phone keyboard would turn "sin(x)" into "Sin(x)", which does not parse */
+    var inp = mk('input', { type: 'text', 'class': 'expr', value: val, spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off' });
     inp.addEventListener('input', function () { on(inp.value); });
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { if (onEnter) onEnter(); else if (exprEnterFallback) exprEnterFallback(); }
@@ -238,7 +280,7 @@
     return inp;
   }
   function numInput(val, on) {
-    var inp = mk('input', { type: 'text', 'class': 'mcell', value: fmt(val), title: 'number or expression (e.g. 2pi)' });
+    var inp = mk('input', { type: 'text', 'class': 'mcell', value: fmt(val), spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', title: T('number or expression (e.g. 2pi)') });
     inp.addEventListener('input', function () {
       var v = evalNum(inp.value);
       inp.classList.toggle('bad', !isFinite(v) && inp.value.trim() !== '' && inp.value.trim() !== '-');
@@ -258,6 +300,13 @@
 
   /* ---- shared helpers for the 2-D (flat) labs ----------------------------- */
   function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
+  /* Neutral plot colours, the same greys the axes use in the current theme:
+     'ref' a comparison curve, 'faint' background marks, 'ink' the strongest
+     neutral. Labs take these instead of hard-coding a grey per theme. */
+  function ref(kind) {
+    var c = viz._helperColors;
+    return kind === 'ink' ? c.text : kind === 'faint' ? c.faint : c.tick;
+  }
   var SUBS = ['₀', '₁', '₂', '₃', '₄', '₅', '₆', '₇', '₈', '₉'];
   function subN(n) { var d = '' + n, o = '', i; for (i = 0; i < d.length; i++) o += SUBS[+d[i]]; return o; }
   /* compile a real expression (the parser itself aliases u → x-slot, v → y-slot) */
@@ -320,26 +369,97 @@
   function setRuntime(v, d) {
     viz = v; dom = d;
     for (var i = 0; i < initHooks.length; i++) initHooks[i](v, d);
+    /* the 2-D plots keep clear of the formula box, however many lines it wraps to */
+    function measure() {
+      var f = dom.formula, shown = f && f.offsetHeight; viz.setTopInset(shown ? f.offsetTop + f.offsetHeight : 0, shown ? f.offsetLeft + f.offsetWidth : 0);
+      /* the optics canvases lay themselves out below the formula box too, and
+         often before they write it: draw them once more now that its height is known */
+      if (VF.OptView && VF.OptView.isActive()) VF.OptView.render();
+    }
+    if (window.ResizeObserver && dom.formula) new ResizeObserver(measure).observe(dom.formula);
+    measure();
   }
 
   /* the language switch rebuilds every panel, so the slider registries that
      track ±R-bounded controls must be emptied first */
   function resetSliderRegistries() { rBoundSliders.length = 0; domainSliders.length = 0; }
 
+  /* ---- small persistent preferences (localStorage, never fatal) ----------- */
+  function pref(key, val) {
+    try {
+      if (arguments.length > 1) { if (val == null) localStorage.removeItem('vf-' + key); else localStorage.setItem('vf-' + key, String(val)); }
+      else return localStorage.getItem('vf-' + key);
+    } catch (e) {}
+    return null;
+  }
+
+  /* ---- foldable panel sections --------------------------------------------
+     Lab panels are flat lists: a sectionTitle() followed by its controls. Once
+     a panel is built, sectionize() wraps each title and the controls after it
+     in a <section> that folds when the title is clicked. The folded state is
+     remembered per lab and section (by position, so it survives a language
+     switch). Labs keep their own references to the nodes inside, and may still
+     show or hide them: wrapping moves nodes, it never replaces them. */
+  var folded = {};
+  try { folded = JSON.parse(pref('folded') || '{}') || {}; } catch (e) { folded = {}; }
+  function sectionize(host, labKey) {
+    var bodies = host.querySelectorAll('.panel-body'), b;
+    for (b = 0; b < bodies.length; b++) wrapSections(bodies[b], labKey + (b ? ':b' + b : ''));
+  }
+  /* wrap the titles of one container; containers inside it that hold titles of
+     their own (the per-view groups of the Optics labs) are wrapped the same way */
+  function wrapSections(box, id) {
+    var kids = Array.prototype.slice.call(box.childNodes), inner = null, n = 0, i;
+    for (i = 0; i < kids.length; i++) {
+      var k = kids[i];
+      if (k.nodeType === 1 && k.classList.contains('sec-title')) {
+        var sec = mk('section', { 'class': 'sec' });
+        inner = mk('div', { 'class': 'sec-body' });
+        box.insertBefore(sec, k);
+        sec.appendChild(k); sec.appendChild(inner);
+        makeFoldable(sec, k, id + ':' + (n++));
+      } else {
+        if (k.nodeType === 1 && k.querySelector && k.querySelector('.sec-title')) wrapSections(k, id + ':g' + i);
+        if (inner) inner.appendChild(k);
+      }
+    }
+  }
+  function makeFoldable(sec, title, id) {
+    function set(on) {
+      sec.classList.toggle('collapsed', on);
+      title.setAttribute('aria-expanded', on ? 'false' : 'true');
+    }
+    function toggle() {
+      var on = !sec.classList.contains('collapsed');
+      set(on);
+      if (on) folded[id] = 1; else delete folded[id];
+      pref('folded', JSON.stringify(folded));
+    }
+    title.setAttribute('role', 'button'); title.setAttribute('tabindex', '0');
+    title.addEventListener('click', toggle);
+    title.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); toggle(); } });
+    set(!!folded[id]);
+    /* a lab that hides a title (a section that does not apply right now) hides the whole section */
+    function follow() { sec.style.display = title.style.display === 'none' ? 'none' : ''; }
+    if (window.MutationObserver) new MutationObserver(follow).observe(title, { attributes: true, attributeFilter: ['style'] });
+    follow();
+  }
+
   VF.UIKit = {
     mk: mk, fmt: fmt, T: T, sectionTitle: sectionTitle, field: field, evalNum: evalNum,
     sliderCtl: sliderCtl, regR: regR, regDomain: regDomain, setDomainR: setDomainR,
     animSync: animSync, select: select, checkbox: checkbox, button: button,
     state: state, ctl: ctl, cur: cur,
-    setError: setError, setFormula: setFormula, setStats: setStats,
+    setError: setError, setFormula: setFormula, setStats: setStats, setHtml: setHtml,
     updateColorbar: updateColorbar, hideColorbar: hideColorbar,
     domain: domain, spacingFor: spacingFor, markInput: markInput, esc: esc,
     exprInput: exprInput, numInput: numInput, onExprEnter: onExprEnter, cmHex: cmHex,
     vrow: vrow, jrow: jrow, matHtml: matHtml,
-    isLight: isLight, subN: subN, pcompile: pcompile, syncSlider: syncSlider,
+    isLight: isLight, ref: ref, subN: subN, pcompile: pcompile, syncSlider: syncSlider,
     SERIES_COLORS: SERIES_COLORS,
     lab: lab, labs: labs, eachLab: eachLab, refreshActive: refreshActive,
-    onInit: onInit, setRuntime: setRuntime, resetSliderRegistries: resetSliderRegistries
+    onInit: onInit, setRuntime: setRuntime, resetSliderRegistries: resetSliderRegistries,
+    pref: pref, sectionize: sectionize
   };
 
 })(window.VF = window.VF || {});

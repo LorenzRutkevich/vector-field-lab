@@ -11,7 +11,7 @@
   var sliderCtl = K.sliderCtl, regR = K.regR, regDomain = K.regDomain, setDomainR = K.setDomainR, animSync = K.animSync, select = K.select;
   var checkbox = K.checkbox, button = K.button, setError = K.setError, setFormula = K.setFormula, setStats = K.setStats, updateColorbar = K.updateColorbar;
   var domain = K.domain, spacingFor = K.spacingFor, markInput = K.markInput, esc = K.esc, exprInput = K.exprInput, vrow = K.vrow;
-  var numInput = K.numInput, refreshActive = K.refreshActive, lab = K.lab;
+  var numInput = K.numInput, refreshActive = K.refreshActive, lab = K.lab, setHtml = K.setHtml;
   var viz, dom;
   K.onInit(function (v, d) { viz = v; dom = d; });
 
@@ -255,7 +255,7 @@
   function bodiesReadout() {
     if (!ctl.bodyReadout) return;
     if (!bodies.length) {
-      ctl.bodyReadout.innerHTML = '<div class="muted small">' + T('Set the point P above and drop a body, then release it and watch it ride the field.') + '</div>';
+      setHtml(ctl.bodyReadout, '<div class="muted small">' + T('Set the point P above and drop a body, then release it and watch it ride the field.') + '</div>');
       return;
     }
     var B = VF.Bodies, b = bodies[bodies.length - 1], t = state.t, i, nEsc = 0;
@@ -289,7 +289,7 @@
       else html += '<div class="muted small">' + T('m·ẍ = F(x): Newton. A point mass does <b>not</b> spin: for a force field, ∇×F measures non-conservativity (∮F·dr ≠ 0), not rotation. Switch the reading to “velocity field” to see spin.') + '</div>';
     }
     if (state.playing && usesTime()) html += '<div class="muted small">' + T('F depends on t and the field clock is running: the bodies’ clock is locked to it.') + '</div>';
-    ctl.bodyReadout.innerHTML = html;
+    setHtml(ctl.bodyReadout, html);
   }
 
   /* ======================================================================== */
@@ -576,7 +576,7 @@
     if (conservative) html += '<div class="hint-good">' + T('≈ 0 around a closed loop → the work is path-independent here, so F looks <b>conservative</b> (F = ∇φ for a potential φ).') + '</div>';
     else if (closed) html += '<div class="muted small">' + T('Nonzero circulation around a closed loop ⇒ F is <b>not</b> conservative here (it has curl, no single-valued potential).') + '</div>';
     else html += '<div class="muted small">' + T('Work of F from the start to the end of the path. Colour = F·T̂ (warm = with the field, blue = against).') + '</div>';
-    dom.fieldCurveReadout.innerHTML = html;
+    setHtml(dom.fieldCurveReadout, html);
   }
 
   function refreshFieldInputs() {
@@ -646,7 +646,7 @@
       html += '<div class="ro-sub">∇f&nbsp; gradient' + shown('gradient') + '</div><div class="ro-vec">' + vrow(gr) + '</div>';
       html += '<div class="ro-sub">∇²f&nbsp; Laplacian' + shown('laplacian') + '</div><div class="ro-vec">' + fmt(lp2) + '</div>';
     }
-    dom.pointValuesReadout.innerHTML = html;
+    setHtml(dom.pointValuesReadout, html);
   }
   function refreshScalarOpts() {
     var scalarResult = cur.result && cur.result.kind === 'scalar';

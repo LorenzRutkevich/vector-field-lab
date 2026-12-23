@@ -100,7 +100,7 @@
       var L = dot(puu, n), M = dot(puv, n), N = dot(pvv, n);
       /* trapezoid rule: edge rows/columns carry half weight, corners a quarter */
       var wq = (i === 0 || i === res - 1 ? 0.5 : 1) * (j === 0 || j === res - 1 ? 0.5 : 1);
-      var k = det > 1e-18 ? (L * N - M * M) / det : 0, dA = Math.sqrt(det > 0 ? det : 0) * du * dv * wq;
+      var k = det > 1e-18 ? (L * N - M * M) / det : 0, dA = Math.sqrt(det > 0 ? det : 0) * Math.abs(du * dv) * wq;   /* an area: positive even for a range entered backwards */
       K[i * res + j] = k;
       if (isFinite(k)) { if (k < kmin) kmin = k; if (k > kmax) kmax = k; }
       if (isFinite(dA)) { area += dA; if (isFinite(k)) totalK += k * dA; }
@@ -155,6 +155,13 @@
       gg[(i * NG + j) * NG + k] = gFn(x0 + i * dx, y0 + j * dy, z0 + k * dz, 0);
     var corner = new Array(8), val = new Array(8);
     for (i = 0; i < res; i++) for (j = 0; j < res; j++) for (k = 0; k < res; k++) {
+      /* most cubes lie entirely on one side of the level: no tetrahedron in them can emit */
+      var nIn = 0, nOut = 0, b0 = (i * NG + j) * NG + k;
+      for (c = 0; c < 8; c++) {
+        var gv = gg[b0 + (CUBE[c][0] * NG + CUBE[c][1]) * NG + CUBE[c][2]];
+        if (gv < iso) nIn++; else if (gv >= iso) nOut++;
+      }
+      if (nIn === 0 || nOut === 0) continue;
       for (c = 0; c < 8; c++) {
         var o = CUBE[c], gi = i + o[0], gj = j + o[1], gk = k + o[2];
         corner[c] = [x0 + gi * dx, y0 + gj * dy, z0 + gk * dz];

@@ -27,7 +27,7 @@
     { name: 'wide gauss ▶', f: 'exp(-x^2/8)', L: 8, mode: 'transform', desc: 'A wider Gaussian → a narrower spectrum. Compare Δx·Δk with the narrow one.' },
     { name: 'box → sinc ▶', f: '(|x|<1)', L: 8, mode: 'transform', desc: 'A box in x transforms to a sinc in k (sin k / k): the diffraction pattern of a single slit.' }
   ];
-  var fourTimer = null;
+  var fourTimer = null, fourDrawnN = 0;
   function requestFourier() { if (fourTimer) clearTimeout(fourTimer); fourTimer = setTimeout(fourierCompute, 240); }
   function fourierCompute() {
     if (state.mode !== 'fourier') return;
@@ -47,12 +47,12 @@
       var sp = VF.Fourier.partial(ser, N), fc = [], sc = [], lo = Infinity, hi = -Infinity;
       for (i = 0; i < ser.x.length; i++) { fc.push([ser.x[i], ser.f[i]]); sc.push([ser.x[i], sp[i]]); var a = ser.f[i], b = sp[i]; if (isFinite(a)) { if (a < lo) lo = a; if (a > hi) hi = a; } if (isFinite(b)) { if (b < lo) lo = b; if (b > hi) hi = b; } }
       if (!isFinite(lo)) { lo = -1; hi = 1; }
-      var pad = 0.15 * (hi - lo || 1), curves = [{ pts: fc, color: isLight() ? 0x9aa7bd : 0x6b7690, op: 0.9 }];
+      var pad = 0.15 * (hi - lo || 1), curves = [{ pts: fc, color: K.ref('ref'), op: 0.9 }];
       if (state.fourShowHarm) for (var h = 1; h <= Math.min(N, 8); h++) { var hp = VF.Fourier.harmonic(ser, h), hc = []; for (i = 0; i < ser.x.length; i++) hc.push([ser.x[i], hp[i]]); curves.push({ pts: hc, color: SERIES_COLORS[h % SERIES_COLORS.length], op: 0.4 }); }
       curves.push({ pts: sc, color: 0x4cc9f0, op: 1 });
       viz.set2DRange(6.2); viz.render2D({ xr: [-L, L], yr: [lo - pad, hi + pad], xlabel: 'x', ylabel: 'f', curves: curves });
       setFormula(T('Fourier series') + ' &nbsp; S_N(x), N = <b>' + N + '</b> &nbsp;·&nbsp; f(x) = <b>' + esc(state.fourF) + '</b>');
-      setStats(T('period') + ' 2L = ' + fmt(2 * L) + ' · ' + N + ' ' + T('terms') + ' · a₀/2 = ' + fmt(ser.a[0] / 2));
+      setStats(T('period') + ' 2L = ' + fmt(2 * L) + ' · ' + N + ' ' + T('terms') + ' · a₀/2 = ' + fmt(fourCoef(ser, ser.a[0] / 2)));
       buildSpectrum(ser, N);
       fourReadout(ser, N);
     } else {
@@ -94,11 +94,17 @@
     for (n = 1; n <= K; n++) { var h = Math.max(1, Math.round(100 * VF.Fourier.amplitude(ser, n) / maxAmp)); html += '<div class="spec-bar" title="n=' + n + '" style="height:' + h + '%"></div>'; }
     dom.fourSpectrum.innerHTML = html;
   }
+  /* a coefficient 8 orders below the largest is quadrature round-off (aₙ = -2.10e-16 for an odd f), not signal */
+  function fourCoef(ser, v) {
+    var s = Math.abs(ser.a[0]) / 2, n;
+    for (n = 1; n < ser.a.length; n++) s = Math.max(s, Math.abs(ser.a[n]), Math.abs(ser.b[n]));
+    return Math.abs(v) < 1e-8 * s ? 0 : v;
+  }
   function fourReadout(ser, N) {
     if (!dom.fourReadout) return;
-    var html = '<div class="ro-line"><span>' + T('terms N') + '</span><b>' + N + '</b><span>a₀/2</span><b>' + fmt(ser.a[0] / 2) + '</b></div>';
+    var html = '<div class="ro-line"><span>' + T('terms N') + '</span><b>' + N + '</b><span>a₀/2</span><b>' + fmt(fourCoef(ser, ser.a[0] / 2)) + '</b></div>';
     html += '<div class="ro-sub">' + T('First coefficients') + '</div><table class="eig">';
-    for (var n = 1; n <= Math.min(N, 5); n++) html += '<tr><td class="lam">n = ' + n + '</td><td class="vec">aₙ = ' + fmt(ser.a[n]) + ', &nbsp; bₙ = ' + fmt(ser.b[n]) + '</td></tr>';
+    for (var n = 1; n <= Math.min(N, 5); n++) html += '<tr><td class="lam">n = ' + n + '</td><td class="vec">aₙ = ' + fmt(fourCoef(ser, ser.a[n])) + ', &nbsp; bₙ = ' + fmt(fourCoef(ser, ser.b[n])) + '</td></tr>';
     html += '</table>';
     html += '<div class="muted small">S_N = a₀/2 + Σ aₙcos(nπx/L) + bₙsin(nπx/L). ' + T('The bar chart is the amplitude spectrum √(aₙ²+bₙ²). Near a jump the overshoot never dies: Gibbs.') + '</div>';
     dom.fourReadout.innerHTML = html;
@@ -176,10 +182,13 @@
     enter: function () { viz._render2D = renderFourierView; fourierCompute(); },
     togglePlay: function () { if (state.fourMode === 'series') toggleFourPlay(); },
     frame: function () {
-      if (!(state.fourPlaying && state.fourMode === 'series')) return;
+      if (!(state.fourPlaying && state.fourMode === 'series')) { fourDrawnN = 0; return; }
       state.fourAnimN += 0.14;
       if (state.fourAnimN > 40) state.fourAnimN = 1;
-      animSync(ctl.fourNSlider, ctl.fourNVal, Math.round(state.fourAnimN));
+      var n = Math.round(state.fourAnimN);
+      if (n === fourDrawnN) return;                /* N is an integer: 6 of 7 frames have nothing new to draw */
+      fourDrawnN = n;
+      animSync(ctl.fourNSlider, ctl.fourNVal, n);
       renderFourierView();
     }
   });

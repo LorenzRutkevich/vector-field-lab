@@ -29,6 +29,26 @@
     'save this view as a PNG image': 'diese Ansicht als PNG-Bild speichern',
     'toggle light / dark': 'hell / dunkel umschalten', 'reset camera (R)': 'Kamera zurücksetzen (R)',
     'self-tests': 'Selbsttests', 'Vector Field Lab: quick guide': 'Vector Field Lab: Kurzanleitung',
+    'type an exact value or expression (e.g. pi/2); ↑ ↓ step it': 'genauen Wert oder Ausdruck eintippen (z. B. pi/2); ↑ ↓ ändert schrittweise',
+    'number or expression (e.g. 2pi)': 'Zahl oder Ausdruck (z. B. 2pi)',
+    'trace': 'Spur', 'rank': 'Rang', 'symmetric': 'symmetrisch', 'orthogonal': 'orthogonal', 'singular': 'singulär',
+    'Eigenvalues &amp; eigenvectors': 'Eigenwerte &amp; Eigenvektoren', 'complex / degenerate': 'komplex / entartet',
+    'Inverse': 'Inverse', 'Matrix exponential': 'Matrixexponential',
+    'singular (det = 0): the map collapses volume, so no inverse exists.': 'singulär (det = 0): Die Abbildung lässt das Volumen kollabieren, es gibt keine Inverse.',
+    'remove': 'entfernen', 'delete': 'löschen', 'particle velocity β_p': 'Teilchengeschwindigkeit β_p', 'x: space': 'x: Raum', 'ct: time': 'ct: Zeit',
+    'number or expression (e.g. pi/4, 1/2, sqrt(2))': 'Zahl oder Ausdruck (z. B. pi/4, 1/2, sqrt(2))',
+    'The run has ended: the planet escaped or fell into the centre. ▶ starts it again.': 'Der Lauf ist beendet: Der Planet ist entkommen oder ins Zentrum gestürzt. ▶ startet ihn neu.',
+    'V(r) must fall to 0 at large r: a scattering beam needs free particles far away.': 'V(r) muss für große r gegen 0 gehen: Ein Streustrahl braucht weit draußen freie Teilchen.',
+    'f tends to different values from different directions at': 'f strebt aus verschiedenen Richtungen gegen verschiedene Werte bei',
+    'there is no limit there, so no single δ(ε) can work.': 'dort gibt es keinen Grenzwert, also kann kein einzelnes δ(ε) funktionieren.',
+    'complex': 'komplex', 'no further eigenvector (defective)': 'kein weiterer Eigenvektor (defekt)',
+    'Grey: the path ahead from these start values. Blue: the path travelled.': 'Grau: die Bahn, die aus diesen Startwerten folgt. Blau: der zurückgelegte Weg.',
+    'Show the panel': 'Seitenleiste einblenden', 'Hide the panel': 'Seitenleiste ausblenden', 'Close': 'Schließen',
+    'drag to resize, double-click to reset': 'ziehen ändert die Breite, Doppelklick setzt sie zurück',
+    'All self-tests passed: the maths was checked on this device at start-up.':
+      'Alle Selbsttests bestanden: Die Mathematik wurde beim Start auf diesem Gerät geprüft.',
+    'Some self-tests failed. Results in the affected labs may be wrong:':
+      'Einige Selbsttests sind fehlgeschlagen. Ergebnisse in den betroffenen Labs können falsch sein:',
 
     /* HUD hints */
     'drag&nbsp;·&nbsp;orbit&nbsp;&nbsp;|&nbsp;&nbsp;right-drag&nbsp;·&nbsp;pan&nbsp;&nbsp;|&nbsp;&nbsp;wheel&nbsp;·&nbsp;zoom':
@@ -153,8 +173,8 @@
     /* notes (per lab intro) */
     'A matrix A defines a linear vector field F(x) = A·x. Its columns are the images of the basis vectors; its exp(tA) generates the flow.':
       'Eine Matrix A definiert ein lineares Vektorfeld F(x) = A·x. Ihre Spalten sind die Bilder der Basisvektoren; exp(tA) erzeugt den Fluss.',
-    'Scalar functions (Taylor, gradient, Hessian), vector maps (full Jacobian, div, curl) and parametric curves with line integrals ∮F·dr, all via exact automatic differentiation.':
-      'Skalare Funktionen (Taylor, Gradient, Hesse), Vektorabbildungen (volle Jacobi-Matrix, div, rot) und parametrische Kurven mit Linienintegralen ∮F·dr, alles über exakte automatische Differentiation.',
+    'Scalar functions (Taylor, gradient, Hessian, extrema under constraints) and vector maps (full Jacobian, div, curl), all via exact automatic differentiation.':
+      'Skalare Funktionen (Taylor, Gradient, Hesse, Extrema unter Nebenbedingungen) und Vektorabbildungen (volle Jacobi-Matrix, div, rot), alles über exakte automatische Differentiation.',
 
     /* norms & piecewise (Functions lab) */
     'Norm ‖·‖ and piecewise': 'Norm ‖·‖ und Fallunterscheidung',
@@ -765,8 +785,8 @@
     'sin(nx)/n: uniform': 'sin(nx)/n: gleichmäßig', 'x/n: uniform': 'x/n: gleichmäßig',
     'n·x·e^(−n·x²): not uniform': 'n·x·e^(−n·x²): nicht gleichmäßig',
     'at': 'bei',
-    'The ε–N game, won: from N(ε) on, EVERY term stays inside (L−ε, L+ε). Convergence means: for every ε someone hands you, you can answer with such an N.':
-      'Das ε-N-Spiel, gewonnen: Ab N(ε) bleibt JEDES Glied in (L−ε, L+ε). Konvergenz heißt: Zu jedem ε, das dir jemand gibt, kannst du mit einem solchen N antworten.',
+    'The ε–N game, won as far as computed (n ≤ 500): from N(ε) on, every term stays inside (L−ε, L+ε). Convergence means: for every ε someone hands you, you can answer with such an N. A finite check cannot prove it: the harmonic series leaves any band, only very late.':
+      'Das ε-N-Spiel, gewonnen, soweit berechnet (n ≤ 500): Ab N(ε) bleibt jedes Glied in (L−ε, L+ε). Konvergenz heißt: Zu jedem ε, das dir jemand gibt, kannst du mit einem solchen N antworten. Eine endliche Prüfung beweist das nicht: Die harmonische Reihe verlässt jedes Band, nur sehr spät.',
     'Within the computed horizon the tail keeps escaping the ε-band: no convergence to this L (shrink ε only if you can still answer with an N!).':
       'Im berechneten Horizont verlässt der Schwanz das ε-Band immer wieder: keine Konvergenz gegen dieses L (verkleinere ε nur, wenn du noch mit einem N antworten kannst!).',
     'Enter a limit L to play the ε–N game.': 'Gib einen Grenzwert L ein, um das ε-N-Spiel zu spielen.',
@@ -1113,7 +1133,7 @@
     'zwei laufende Knicke (d’Alembert). Anfangsgeschwindigkeit <code>v₀</code> unterstützt (Klavierhammer). Energie exakt erhalten.</li>',
     '<li><b>Wärme</b> <code>u_t = D·u_xx</code>: Mode n zerfällt wie <code>e^(−Dkₙ²t)</code>; hohe Harmonische zuerst, deshalb glättet Diffusion.</li>',
     '<li><b>Schrödinger</b> <code>iψ_t = −½ψ_xx</code>: dieselbe u₀, aber nichts zerfällt; die Phasen drehen mit <code>Eₙ ∝ n²</code>, ',
-    'die Form zerläuft (Dispersion), während <code>∫|ψ|²</code> exakt 1 bleibt.</li>',
+    'die Form zerläuft (Dispersion), während <code>∫|ψ|²</code> exakt konstant bleibt.</li>',
     '</ul>',
     '<p>Dieselbe Anregung in alle drei Gleichungen zu geben ist die ganze Lektion: gleiche Moden, drei verschiedene Physiken.</p>',
 
@@ -1169,8 +1189,12 @@
     '<b>Cauchy-Riemann</b>-Test für Konformität.</li>',
     '</ul>',
     '<h3>Darstellung, Sprache &amp; Speichern</h3>',
-    '<p>Wechsle hell / dunkel mit <code>☀</code> / <code>☾</code> (oben). <code>⤓ Speichern</code> lädt die aktuelle Ansicht als hochauflösendes ',
-    '<b>PNG</b> herunter, beschriftet mit dem Ausdruck. Sprache <b>Deutsch / English</b> über den Knopf oben; die Wahl wird gespeichert.</p>',
+    '<p>Der Sonne-/Mond-Knopf (oben rechts) wechselt zwischen hell und dunkel; ohne eigene Wahl folgt die App der Systemeinstellung. ',
+    'Der Download-Knopf lädt die aktuelle Ansicht als hochauflösendes <b>PNG</b> herunter, beschriftet mit dem Ausdruck. ',
+    'Der Knopf <b>DE / EN</b> schaltet die Sprache um; beide Einstellungen werden gespeichert.</p>',
+    '<h3>Die Seitenleiste</h3>',
+    '<p>Ein Klick auf eine Abschnittsüberschrift klappt den Abschnitt ein; die App merkt sich das. Die rechte Kante der Seitenleiste lässt sich ',
+    'ziehen (Doppelklick setzt die Breite zurück), und <b>[</b> oder der Knopf oben links blendet die Leiste aus, damit die Grafik das ganze Fenster bekommt.</p>',
     '<h3>Eigene Punkte</h3>',
     '<p>Das Panel <b>Eigene Punkte</b> (unten) setzt farbige Marker an genauen Koordinaten. Punkte <b>bleiben über alle Reiter erhalten</b>; ',
     'ein Klick auf das <b>Farbfeld</b> eines Punktes ändert seine Farbe; Punkte lassen sich einzeln oder alle auf einmal löschen.</p>',
@@ -1179,7 +1203,11 @@
     'Ansicht, jeder in eigener Farbe und mit gemeinsamer Höhenskala zum Vergleich. Die erste (primäre) Funktion behält die volle ',
     'Taylor- / Gradienten- / Hesse-Analyse.</p>',
     '<h3>Steuerung</h3>',
-    '<p>Links-ziehen drehen · rechts-ziehen (oder Shift+ziehen) verschieben · Rad zoomen · <b>Leertaste</b> abspielen · <b>R</b> Ansicht zurücksetzen.</p>',
+    '<p><b>Maus:</b> ziehen dreht, rechts-ziehen (oder Shift+ziehen) verschiebt, das Rad zoomt. ',
+    '<b>Touch:</b> ein Finger dreht, zwei Finger zoomen und verschieben.</p>',
+    '<p><b>Tasten:</b> <b>Leertaste</b> abspielen / anhalten, <b>R</b> Ansicht zurücksetzen, <b>[</b> Seitenleiste aus- oder einblenden, ',
+    '<b>?</b> diese Anleitung, <b>Esc</b> schließt sie. Die Leertaste wirkt auch direkt nach einem Klick auf einen Knopf oder dem Ziehen eines Reglers; ',
+    'nur Textfelder behalten sie für sich.</p>',
     '<p>Jedes Wertefeld eines Reglers ist <b>editierbar</b>. Anklicken und eine exakte Zahl (dann Enter) tippen. Zahlenfelder akzeptieren auch ',
     '<b>konstante Ausdrücke</b>: <code>pi</code>, <code>2pi</code>, <code>pi/4</code>, <code>sqrt(2)</code>, <code>1/3</code>.</p>'
   ].join('');

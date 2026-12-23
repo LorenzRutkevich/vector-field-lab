@@ -88,15 +88,15 @@
     var light = th === 'light';
     colCache = {
       light: light,
-      bg: v('--bg', '#0b0e14'), panel: v('--panel', '#12161f'), panel2: v('--panel-2', '#171c28'),
-      line: v('--line', '#232a3a'), line2: v('--line-2', '#2c3446'),
-      text: v('--text', '#dfe5f0'), muted: v('--muted', '#8b96ab'),
+      bg: v('--bg', '#111214'), panel: v('--panel', '#18191c'), panel2: v('--panel-2', '#212327'),
+      line: v('--line', '#2a2c31'), line2: v('--line-2', '#3b3e45'),
+      text: v('--text', '#e8e8e6'), muted: v('--muted', '#9d9ea3'),
       accent: v('--accent', '#5b8cff'), accent2: v('--accent-2', '#4cc9f0'),
       good: v('--good', '#46d19e'), bad: v('--bad', '#ff6b6b'), warn: v('--warn', '#ffcf5c'),
       pink: light ? '#c2189b' : '#ff5cc8', violet: light ? '#6b46c1' : '#b28dff', orange: light ? '#c25e00' : '#ffb454',
       glass: light ? 'rgba(80,140,220,0.16)' : 'rgba(120,170,255,0.13)', glassEdge: light ? 'rgba(40,90,170,0.75)' : 'rgba(160,200,255,0.8)',
-      grid: light ? 'rgba(30,40,60,0.08)' : 'rgba(200,215,240,0.07)',
-      bgRGB: light ? [238, 241, 246] : [11, 14, 20]
+      grid: light ? 'rgba(40,40,44,0.08)' : 'rgba(225,225,222,0.07)',
+      bgRGB: light ? [243, 243, 241] : [17, 18, 20]
     };
     colTheme = th;
     return colCache;
@@ -137,6 +137,35 @@
     ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = base || 'middle';
     ctx.fillText(s, x, y);
   }
+  /* a line that must stay inside maxW pixels (a card's width): it shrinks by up
+     to a fifth, and only then ends in an ellipsis. German runs ~30 % longer than
+     English, and a sentence cut off at a card edge reads as a bug. */
+  function textFit(s, x, y, color, px, maxW, align, base, weight) {
+    px = px || 12;
+    ctx.font = font(px, weight);
+    var w = ctx.measureText(s).width;
+    if (maxW > 0 && w > maxW) {
+      px = Math.max(px * 0.8, px * maxW / w);
+      ctx.font = font(px, weight);
+      if (ctx.measureText(s).width > maxW) {
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+        s += '…';
+      }
+    }
+    ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = base || 'middle';
+    ctx.fillText(s, x, y);
+  }
+  /* greedy word wrap: the lines of s that fit into maxW pixels at this size */
+  function wrap(s, px, maxW, weight) {
+    ctx.font = font(px || 12, weight);
+    var words = String(s).split(' '), lines = [], cur = '', i;
+    for (i = 0; i < words.length; i++) {
+      var t = cur ? cur + ' ' + words[i] : words[i];
+      if (cur && ctx.measureText(t).width > maxW) { lines.push(cur); cur = words[i]; } else cur = t;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
   /* text on a rounded translucent pill (labels that must stay readable over fields) */
   function pill(s, x, y, color, px, align, bgAlpha) {
     var c = col();
@@ -144,7 +173,7 @@
     ctx.font = font(px, '600');
     var w = ctx.measureText(s).width + 10, h = px + 8;
     var x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-    ctx.fillStyle = c.light ? 'rgba(255,255,255,' + (bgAlpha == null ? 0.85 : bgAlpha) + ')' : 'rgba(12,16,24,' + (bgAlpha == null ? 0.78 : bgAlpha) + ')';
+    ctx.fillStyle = c.light ? 'rgba(255,255,255,' + (bgAlpha == null ? 0.85 : bgAlpha) + ')' : 'rgba(17,18,20,' + (bgAlpha == null ? 0.78 : bgAlpha) + ')';
     rrect(x0, y - h / 2, w, h, 5); ctx.fill();
     text(s, x0 + 5, y + 0.5, color, px, 'left', 'middle', '600');
     return w;
@@ -162,7 +191,7 @@
     var w = 0; for (i = 0; i < lines.length; i++) w = Math.max(w, ctx.measureText(lines[i]).width);
     w += 12; var lh = px + 4, h = lines.length * lh + 8;
     var x0 = align === 'left' ? x : x - w / 2, y0 = y - h + lh / 2 + 4;
-    ctx.fillStyle = c.light ? 'rgba(255,255,255,0.88)' : 'rgba(12,16,24,0.8)';
+    ctx.fillStyle = c.light ? 'rgba(255,255,255,0.88)' : 'rgba(17,18,20,0.8)';
     rrect(x0, y0 - lh / 2 - 4, w, h, 6); ctx.fill();
     for (i = 0; i < lines.length; i++) text(lines[i], x0 + 6, y0 + i * lh, color, px, 'left', 'middle', '600');
   }
@@ -175,7 +204,7 @@
   }
   function card(x, y, w, h, title) {
     var c = col();
-    ctx.fillStyle = c.light ? 'rgba(255,255,255,0.92)' : 'rgba(18,22,31,0.88)';
+    ctx.fillStyle = c.light ? 'rgba(255,255,255,0.92)' : 'rgba(24,25,28,0.9)';
     rrect(x, y, w, h, 9); ctx.fill();
     ctx.strokeStyle = c.line; ctx.lineWidth = 1; ctx.stroke();
     if (title) text(title, x + 12, y + 15, c.muted, 11, 'left', 'middle', '700');
@@ -294,7 +323,7 @@
         var wmax = 0; for (i = 0; i < labs.length; i++) wmax = Math.max(wmax, ctx.measureText(labs[i].label).width);
         var bw = wmax + 34, bh = labs.length * 16 + 8, bx = m.legendLeft ? x0 + 8 : lxp - bw;
         if (m.legendAt) { bx = x0 + (x1 - x0 - bw) * m.legendAt[0]; lyp = y0 + 4 + (y1 - y0 - bh) * m.legendAt[1]; }
-        ctx.fillStyle = c.light ? 'rgba(255,255,255,0.85)' : 'rgba(14,18,26,0.8)'; rrect(bx, lyp - 4, bw, bh, 6); ctx.fill();
+        ctx.fillStyle = c.light ? 'rgba(255,255,255,0.85)' : 'rgba(17,18,20,0.8)'; rrect(bx, lyp - 4, bw, bh, 6); ctx.fill();
         for (i = 0; i < labs.length; i++) {
           var yy = lyp + 6 + 16 * i;
           line(bx + 7, yy, bx + 23, yy, labs[i].color || c.accent2, 2.4, labs[i].dash);
@@ -374,7 +403,7 @@
     setPointer: function (h) { pointer = h; if (!h && canvas) canvas.style.cursor = 'default'; },
     setRender: function (fn) { renderFn = fn; },
     render: function () { if (active && renderFn) renderFn(); },
-    col: col, font: font, line: line, poly: poly, arrow: arrow, text: text, pill: pill, note: note, rrect: rrect, card: card, dot: dot,
+    col: col, font: font, line: line, poly: poly, arrow: arrow, text: text, textFit: textFit, wrap: wrap, pill: pill, note: note, rrect: rrect, card: card, dot: dot,
     angleArc: angleArc, spectrumStrip: spectrumStrip, plot: plot, ticks: ticks, tfmt: tfmt, raster: raster
   };
   VF.OptView = OV;

@@ -3,14 +3,32 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="dark light" />
   <title>Vector Field Lab</title>
   <link rel="stylesheet" href="styles.css" />
+  <script>
+    /* restore the saved look before the first paint (no flash, no layout jump).
+       With nothing saved, follow the system's light / dark setting. */
+    (function () {
+      var d = document.documentElement, get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+      var theme = get('vf-theme');
+      if (theme !== 'light' && theme !== 'dark') theme = (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
+      d.setAttribute('data-theme', theme);
+      var w = parseInt(get('vf-panel-w'), 10);
+      if (w >= 260 && w <= 620) d.style.setProperty('--panel-w', w + 'px');
+      var panel = get('vf-panel');
+      if (panel === 'hidden' || (panel == null && window.innerWidth <= 760)) d.setAttribute('data-panel', 'hidden');
+    })();
+  </script>
 </head>
 <body>
   <div id="app">
     <header id="topbar">
-      <div class="brand"><span class="nabla">∇</span> Vector&nbsp;Field&nbsp;Lab</div>
-      <nav class="tabs-wrap">
+      <button id="btn-panel" class="icon-btn" title="Hide the panel ( [ )" aria-label="Hide the panel">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="1.5"/><path d="M6 2.75v10.5"/></svg>
+      </button>
+      <div class="brand"><span class="nabla">∇</span><span class="brand-name">Vector Field Lab</span></div>
+      <nav class="tabs-wrap" aria-label="Labs">
         <div class="tab-group">
           <span class="tab-group-label" id="grp-math">Math</span>
           <div class="tabs">
@@ -40,7 +58,7 @@
             <button id="tab-waves" class="tab">Waves</button>
           </div>
         </div>
-        <div class="tab-group optics">
+        <div class="tab-group">
           <span class="tab-group-label" id="grp-optics">Optics</span>
           <div class="tabs">
             <button id="tab-refraction" class="tab">Refraction</button>
@@ -55,12 +73,20 @@
         </div>
       </nav>
       <div class="actions">
-        <span id="diag-badge" class="diag" title="self-tests">…</span>
-        <button id="btn-lang" class="ghost" title="Sprache / language">Deutsch</button>
-        <button id="btn-save" class="ghost" title="save this view as a PNG image">⤓ Save</button>
-        <button id="btn-theme" class="ghost icon" title="toggle light / dark">☀</button>
-        <button id="btn-reset" class="ghost" title="reset camera (R)">Reset view</button>
-        <button id="btn-help" class="ghost">Help</button>
+        <span id="diag-badge" class="diag" title="self-tests"></span>
+        <button id="btn-reset" class="icon-btn" title="reset the view (R)" aria-label="Reset the view">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6V3.5a1 1 0 0 1 1-1H6M10 2.5h2.5a1 1 0 0 1 1 1V6M13.5 10v2.5a1 1 0 0 1-1 1H10M6 13.5H3.5a1 1 0 0 1-1-1V10"/><circle cx="8" cy="8" r="1.6"/></svg>
+        </button>
+        <button id="btn-save" class="icon-btn" title="save this view as a PNG image" aria-label="Save the view as an image">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5v7.5M4.75 7 8 10.25 11.25 7M2.75 12.75h10.5"/></svg>
+        </button>
+        <span class="bar-sep" aria-hidden="true"></span>
+        <button id="btn-lang" class="icon-btn txt" title="Sprache / language">DE</button>
+        <button id="btn-theme" class="icon-btn" title="toggle light / dark" aria-label="Toggle light / dark">
+          <svg class="ic-sun" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.75"/><path d="M8 1.5v1.75M8 12.75v1.75M1.5 8h1.75M12.75 8h1.75M3.4 3.4l1.25 1.25M11.35 11.35l1.25 1.25M3.4 12.6l1.25-1.25M11.35 4.65l1.25-1.25"/></svg>
+          <svg class="ic-moon" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.25 9.6A5.6 5.6 0 0 1 6.4 2.75 5.6 5.6 0 1 0 13.25 9.6Z"/></svg>
+        </button>
+        <button id="btn-help" class="icon-btn txt" title="Help" aria-label="Help">?</button>
       </div>
     </header>
 
@@ -95,12 +121,12 @@
         <div id="panel-photons" style="display:none"></div>
         <div id="panel-points"></div>
       </aside>
+      <div id="panel-resizer" role="separator" aria-orientation="vertical" title="drag to resize · double-click to reset"></div>
 
       <div id="viewport">
         <canvas id="gl"></canvas>
         <div id="ov-formula" class="overlay ov-formula"></div>
-        <div id="ov-error" class="overlay ov-error hidden"></div>
-        <div id="ov-stats" class="overlay ov-stats"></div>
+        <div id="ov-error" class="overlay ov-error hidden" role="alert"></div>
 
         <div id="colorbar" class="overlay colorbar hidden">
           <div class="cb-label" id="cb-label"></div>
@@ -114,16 +140,25 @@
           </div>
         </div>
 
-        <div id="hud-hint" class="hud-hint">drag&nbsp;·&nbsp;orbit&nbsp;&nbsp;|&nbsp;&nbsp;right-drag&nbsp;·&nbsp;pan&nbsp;&nbsp;|&nbsp;&nbsp;wheel&nbsp;·&nbsp;zoom</div>
+        <div class="vp-foot">
+          <div id="ov-stats" class="ov-stats"></div>
+          <div id="hud-hint" class="hud-hint"></div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- Help -->
-  <div id="help" class="modal hidden">
+  <div id="help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
     <div class="modal-card">
-      <button id="btn-close-help" class="modal-close">✕</button>
-      <h2><span class="nabla">∇</span> Vector Field Lab: quick guide</h2>
+      <div class="modal-head">
+        <h2 id="help-title">Vector Field Lab: quick guide</h2>
+        <button id="btn-close-help" class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>
+        </button>
+      </div>
+      <div class="modal-main">
+      <nav id="help-toc" aria-label="Contents"></nav>
       <div id="help-body">
 
       <h3>Fields</h3>
@@ -332,7 +367,7 @@
         <li><b>Heat</b> <code>u_t = D·u_xx</code>: mode n decays as <code>e^(−Dkₙ²t)</code>; high harmonics die ~n² faster, which is
             why diffusion smooths sharp edges first. Watch the spectrum bars vanish top-down.</li>
         <li><b>Schrödinger</b> <code>iψ_t = −½ψ_xx</code>: the same u₀, but nothing decays; phases rotate at <code>Eₙ ∝ n²</code>,
-            the shape scrambles (dispersion) while <code>∫|ψ|²</code> stays exactly 1, and in a box the packet even revives.</li>
+            the shape scrambles (dispersion) while <code>∫|ψ|²</code> stays exactly constant, and in a box the packet even revives.</li>
       </ul>
       <p>Feeding the <i>same bump</i> to all three equations is the whole lesson: identical modes, different physics.</p>
 
@@ -401,12 +436,16 @@
       </ul>
 
       <h3>Theme &amp; language</h3>
-      <p>Use the <code>☀</code> / <code>☾</code> button (top bar) to switch between dark and light mode, and the <b>Deutsch / English</b> button to switch the whole interface (this guide
-         included) between English and German. Both choices are remembered.</p>
+      <p>The sun / moon button (top right) switches between dark and light mode; until you choose, the app follows your system setting.
+         The <b>DE / EN</b> button switches the whole interface (this guide included) between English and German. Both choices are remembered.</p>
 
       <h3>Saving a plot</h3>
-      <p>Click <code>⤓ Save</code> (top bar) to download the current view as a high-resolution <b>PNG image</b>, captioned
+      <p>The download button (top right) saves the current view as a high-resolution <b>PNG image</b>, captioned
          with the expression you're plotting, ready to drop into notes or a report.</p>
+
+      <h3>The side panel</h3>
+      <p>Click a section heading to fold it away; the app remembers what you folded. Drag the panel's right edge to resize it
+         (double-click the edge to reset), and press <b>[</b> or the button at the top left to hide the panel and give the plot the whole window.</p>
 
       <h3>Custom points</h3>
       <p>The <b>Custom points</b> panel (bottom of the sidebar, always available) lets you drop colour-coded markers at exact
@@ -419,10 +458,15 @@
          the full Taylor / gradient / Hessian analysis.</p>
 
       <h3>Controls</h3>
-      <p>Left-drag orbit · right-drag (or Shift+drag) pan · wheel zoom · <b>Space</b> play/pause · <b>R</b> reset view.</p>
+      <p><b>Mouse:</b> drag to orbit, right-drag (or Shift+drag) to pan, wheel to zoom.
+         <b>Touch:</b> one finger orbits, two fingers pinch to zoom and pan.</p>
+      <p><b>Keys:</b> <b>Space</b> play / pause, <b>R</b> reset the view, <b>[</b> hide or show the panel, <b>?</b> this guide, <b>Esc</b> close it.
+         Space works even right after you clicked a button or dragged a slider; only text boxes keep it for themselves.</p>
       <p>Every slider's value box is <b>editable</b>. Click it and type an exact number (then Enter) instead of dragging to the right spot.
          Number boxes accept <b>constant expressions</b> too: <code>pi</code>, <code>2pi</code>, <code>pi/4</code>, <code>sqrt(2)</code>, <code>1/3</code>. This works in matrix cells and t/u/v ranges too.</p>
       </div>
+      </div>
+      <div class="modal-foot" id="help-foot"></div>
     </div>
   </div>
 

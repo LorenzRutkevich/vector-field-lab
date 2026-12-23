@@ -60,7 +60,7 @@
       if (v < fmin) fmin = v; if (v > fmax) fmax = v;
       absV.push(Math.abs(v));
       var g = G(c);
-      if (g > maxG) { maxG = g; argG = c; }
+      if (g > maxG || argG === null) { maxG = g; argG = c; }   /* slope 0 everywhere (a constant) is still a maximum: L = 0 */
     }
     if (defined < 8) return { inconclusive: true, defined: defined };
     var medAbs = median(absV), range = Math.max(fmax - fmin, 1e-30);
@@ -109,13 +109,28 @@
         if (Math.abs(vsq[q]) <= Math.abs(vsq[q - 1])) mono = false;
       }
       var oFirst = oscs[0], oLast = oscs[oscs.length - 1];
-      if (oLast < 0.15 * oFirst || oLast < 1e-9 * (1 + medAbs)) return { kind: 'tame' };
+      if (oLast < 0.15 * oFirst || oLast < 1e-9 * (1 + medAbs)) return { kind: 'tame', lim: vsq[vsq.length - 1], full: lo > 1 - 1e-6 };
       if (mono) return { kind: 'blowup', at: segPoint(cIn, cOut, hi), v: vsq[vsq.length - 1] };
       return { kind: 'osc', at: segPoint(cIn, cOut, hi), amp: oLast };
     }
 
+    /* a hole is removable only if f tends to ONE value from every side: compare
+       the limits along all lattice directions into it (|x|/x at 0, xy/(x²+y²)) */
+    function probeHole(cH) {
+      var lmin = Infinity, lmax = -Infinity, nd = Math.pow(3, n), d, q;
+      for (d = 0; d < nd; d++) {
+        var c = [], r = d, okd = d !== (nd - 1) / 2;
+        for (q = 0; q < n; q++) { c.push(cH[q] + (r % 3 - 1) * spacing); r = (r - r % 3) / 3; if (c[q] < -R || c[q] > R) okd = false; }
+        if (!okd || !inReg(c) || !isFinite(F(c))) continue;
+        var pd = probeEdge(c, cH);
+        if (pd.kind !== 'tame') return pd;
+        if (pd.full) { if (pd.lim < lmin) lmin = pd.lim; if (pd.lim > lmax) lmax = pd.lim; }
+      }
+      return lmax - lmin > thr ? { kind: 'osc', at: cH, amp: lmax - lmin, sides: true } : { kind: 'tame' };   /* sides: the limit depends on the direction of approach (no wild oscillation) */
+    }
+
     /* ---- neighbour scan: jump/pole candidates + domain edges --------------- */
-    var cands = [], edges = [], allD = [], AXD = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], ax, ci;
+    var cands = [], edges = [], thinE = [], allD = [], AXD = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], ax, ci;
     for (ax = 0; ax < n; ax++) {
       for (k2 = 0; k2 < D2; k2++) for (j2 = 0; j2 < D1; j2++) for (i2 = 0; i2 < D0; i2++) {
         var iB = i2 + AXD[ax][0], jB = j2 + AXD[ax][1], kB = k2 + AXD[ax][2];
@@ -127,13 +142,20 @@
           allD.push(d);          /* median over ALL pairs: zeros included, else a lone jump IS the median */
           if (d > 0) cands.push({ d: d, a: coord(i2, j2, k2), b: coord(iB, jB, kB), fa: vals[idA], fb: vals[idB] });
         } else if ((stat[idA] === 2) !== (stat[idB] === 2)) {
-          if (edges.length < 40) edges.push(stat[idA] === 2
-            ? { cin: coord(i2, j2, k2), cout: coord(iB, jB, kB) }
-            : { cin: coord(iB, jB, kB), cout: coord(i2, j2, k2) });
+          /* a THIN hole (f is defined again right behind it: an isolated point, a hole line) is
+             where poles and direction-dependent limits sit.  It gets its own probe quota: region
+             borders and the rims of large undefined areas come first in scan order and used to
+             take every slot (1/ρ on the half plane x ≥ 0 then passed as "removable") */
+          var ca = ax === 0 ? i2 : (ax === 1 ? j2 : k2), Da = ax === 0 ? D0 : (ax === 1 ? D1 : D2), sI = idB - idA;
+          var thin = stat[idA] === 2 ? (stat[idB] === 1 && ca + 2 < Da && stat[idB + sI] === 2) : (stat[idA] === 1 && ca > 0 && stat[idA - sI] === 2);
+          var eL = thin ? thinE : edges;
+          if (eL.length < 40) eL.push(stat[idA] === 2
+            ? { cin: coord(i2, j2, k2), cout: coord(iB, jB, kB), hole: thin }
+            : { cin: coord(iB, jB, kB), cout: coord(i2, j2, k2), hole: thin });
         }
       }
     }
-    var thr = Math.max(8 * median(allD), 0.04 * range);
+    var thr = Math.max(8 * median(allD), 0.04 * range, 1e-9 * (1 + medAbs));   /* last term: round-off crumbs (sin²+cos²) are no jumps */
     cands.sort(function (p, q) { return q.d - p.d; });
     var jump = null, pole = null;
     for (ci = 0; ci < cands.length && ci < 6 && !jump; ci++) {
@@ -143,17 +165,19 @@
       else if (pr.kind === 'pole' && !pole) pole = { at: segPoint(cands[ci].a, cands[ci].b, pr.s) };
     }
     var blow = null, oscE = null, removable = false, ei;
-    for (ei = 0; ei < edges.length && ei < 6 && !blow && !oscE; ei++) {
+    edges = thinE.slice(0, 6).concat(edges.slice(0, 6));
+    for (ei = 0; ei < edges.length && !blow && !oscE; ei++) {
       var pe = probeEdge(edges[ei].cin, edges[ei].cout);
+      if (pe.kind === 'tame' && pe.full && edges[ei].hole) pe = probeHole(edges[ei].cout);
       if (pe.kind === 'blowup') blow = { at: pe.at, v: pe.v };
-      else if (pe.kind === 'osc') oscE = { at: pe.at, amp: pe.amp };
-      else removable = removable || holes > 0;
+      else if (pe.kind === 'osc') oscE = { at: pe.at, amp: pe.amp, sides: !!pe.sides };
+      else removable = removable || (holes > 0 && edges[ei].hole);   /* only a thin hole can be "removable", not the rim of an undefined area (√x for x < 0) */
     }
 
     /* ---- Lipschitz: zoom the slope maximum -------------------------------- */
     var L = null, slopeUnb = null;
     if (argG) {
-      var w = spacing, cur = argG.slice(), g0 = Math.max(maxG, 1e-30), gPrev = g0, gLast = g0, lastRatio = 1, lv, m2 = n === 1 ? 4 : (n === 2 ? 2 : 1);
+      var w = spacing, cur = argG.slice(), g0 = Math.max(maxG, 1e-30), gPrev = g0, gLast = maxG, lastRatio = 1, lv, m2 = 4;   /* m2 = 4: each level's window (w/4) must reach the previous lattice spacing (w/m2), or the zoom stalls beside a singular node */
       var nb0 = 0, nbPrev = 0, nbLast = 0;       /* slope max over the ring AROUND cur, per level */
       for (lv = 0; lv < 5; lv++) {
         var best = gLast, bestC = cur, o0, o1v, o2, nb = 0;
@@ -184,6 +208,9 @@
          keep growing as the ring shrinks */
       if ((nbLast > 4 * nb0 && nbLast > 1.15 * nbPrev) || (gLast > 4 * g0 && lastRatio > 1.15) || gLast > 100 * g0 || gLast > 1e9) slopeUnb = { v: gLast >= 1e300 ? Infinity : gLast, d: w * 4, at: cur };
       else L = gLast;
+      /* the values explode together with the slope: a pole BETWEEN grid nodes (tan², 1/((x−a)²+(y−b)²)),
+         which no neighbour segment brackets (an even pole has no sign change to bisect on) */
+      if (slopeUnb && !pole && !blow && Math.abs(F(cur)) > 100 * Math.max(Math.abs(fmin), Math.abs(fmax))) pole = { at: cur };
       if (L != null) argG = cur;
     }
 

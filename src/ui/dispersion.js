@@ -342,14 +342,14 @@
   /* the packet: Gaussian amplitudes A(k) ∝ exp(−(k−k₀)²/4σ_k²) on a k grid with
      period 2π/dk = 120 ≫ window, so the sum is an exact periodic solution */
   function makePacket(rel, k0, sk, beats) {
-    var comps = [], j;
+    var comps = [], j, cut = false;
     if (beats) {
       comps.push({ k: k0 - sk, a: 0.5 }); comps.push({ k: k0 + sk, a: 0.5 });
     } else {
       var dk = TAU / 120, J = Math.ceil(5 * sk / dk), sum = 0;
       for (j = -J; j <= J; j++) {
-        var k = k0 + j * dk; if (k <= 0.05) continue;
-        var a = Math.exp(-(j * dk) * (j * dk) / (4 * sk * sk));
+        var k = k0 + j * dk, a = Math.exp(-(j * dk) * (j * dk) / (4 * sk * sk));
+        if (k <= 0.05) { if (a > 0.02) cut = true; continue; }   /* no waves with k ≤ 0: a wide spectrum at small k₀ loses its lower flank */
         comps.push({ k: k, a: a }); sum += a;
       }
       for (j = 0; j < comps.length; j++) comps[j].a /= sum;
@@ -365,6 +365,7 @@
       P.halfW = 2.5 / (2 * sk);
     }
     P.w0 = relW(rel, k0); P.gvd = relW2(rel, k0); P.sx0 = 1 / (2 * sk);
+    P.cut = cut;                       /* the spectrum is not a full Gaussian: σ = 1/(2σ_k) and its spreading law do not describe this packet */
     P.tEnd = (XW - 8 - P.X0) / Math.max(0.2, P.vg);
     return P;
   }
@@ -401,21 +402,22 @@
     for (it = 0; it < 3; it++) { var z = psiAt(P, t, x); x -= Math.atan2(z[1], z[0]) / P.k0; }
     return x;
   }
-  /* measured envelope peak and rms width of |ψ|² over the window */
+  /* measured envelope peak and rms width of |ψ|²: over one full period (120) of
+     the sum, centred on the window, which alone would cut the tails of a wide packet */
   function packetStats(P, t, n) {
     n = n || 900;
-    var dx = XW / (n - 1), re = new Float64Array(n), im = new Float64Array(n), i, best = 0, bi = 0, s0 = 0, s1 = 0, s2 = 0;
-    psiLine(P, t, 0, dx, n, re, im);
+    var xa = XW / 2 - 60, dx = 120 / n, re = new Float64Array(n), im = new Float64Array(n), i, best = 0, bi = 0, s0 = 0, s1 = 0, s2 = 0;
+    psiLine(P, t, xa, dx, n, re, im);
     var m2 = new Float64Array(n);
     for (i = 0; i < n; i++) { m2[i] = re[i] * re[i] + im[i] * im[i]; if (m2[i] > best) { best = m2[i]; bi = i; } s0 += m2[i]; s1 += m2[i] * i * dx; }
     var mean = s1 / s0;
     for (i = 0; i < n; i++) s2 += m2[i] * (i * dx - mean) * (i * dx - mean);
-    var xp = bi * dx;
+    var xp = xa + bi * dx;
     if (bi > 0 && bi < n - 1) {                       /* parabolic refinement of the peak */
       var a = m2[bi - 1], b = m2[bi], c = m2[bi + 1], den = a - 2 * b + c;
       if (Math.abs(den) > 1e-14) xp += 0.5 * (a - c) / den * dx;
     }
-    return { peak: xp, amp: Math.sqrt(best), width: Math.sqrt(s2 / s0), mean: mean };
+    return { peak: xp, amp: Math.sqrt(best), width: Math.sqrt(s2 / s0), mean: xa + mean };
   }
   function widthTheory(P, t) { return Math.sqrt(P.sx0 * P.sx0 + Math.pow(P.sk * P.gvd * t, 2)); }
 
@@ -533,7 +535,7 @@
   /* ---- layout -------------------------------------------------------------- */
   var LAY = null;
   function layout() {
-    var W = OV.W, H = OV.H, top = 64, bot = 48, g = 12, wide = W >= 900;
+    var W = OV.W, H = OV.H, top = OV.topInset(64), bot = 48, g = 12, wide = W >= 900;
     /* a long formula wraps on narrow screens: keep the cards below it */
     var fe = document.getElementById('ov-formula');
     if (fe && fe.offsetHeight && OV.canvas) {
@@ -690,18 +692,18 @@
     if (S.rel === 'plasma') lines.push(['v_ph · v_gr = ' + f3(P.vp * P.vg) + ' c²', c.good]);
     if (!S.beats) {
       var st = packetStats(P, S.t, 700);
-      lines.push([T('width σ(t)') + ' = ' + f2(st.width) + '   (' + T('theory') + ' ' + f2(widthTheory(P, S.t)) + ', ' + T('start') + ' ' + f2(P.sx0) + ')', c.accent2]);
+      lines.push([T('width σ(t)') + ' = ' + f2(st.width) + (P.cut ? '' : '   (' + T('theory') + ' ' + f2(widthTheory(P, S.t)) + ', ' + T('start') + ' ' + f2(P.sx0) + ')'), c.accent2]);
       lines.push(['d²ω/dk² = ' + f3(P.gvd), c.muted]);
     }
     for (var i = 0; i < lines.length && y + 14 < D.y + D.h; i++) { OV.text(lines[i][0], D.x + 12, y + 8, lines[i][1], 12, 'left', 'middle', '600'); y += 20; }
     /* width history: theory curve and the measured rms width of |ψ|² */
     if (!S.beats && D.y + D.h - y > 100) {
       var W = widthSamples(P), smax = widthTheory(P, P.tEnd) * 1.2 + 0.2, mks = [];
-      for (i = 0; i < W.length; i++) mks.push({ x: W[i][0], y: W[i][1], color: rgba(c.accent2, 0.9), r: 3 });
-      mks.push({ x: S.t, y: widthTheory(P, S.t), color: c.warn, r: 5 });
+      for (i = 0; i < W.length; i++) { mks.push({ x: W[i][0], y: W[i][1], color: rgba(c.accent2, 0.9), r: 3 }); if (P.cut) smax = Math.max(smax, W[i][1] * 1.2); }
+      if (!P.cut) mks.push({ x: S.t, y: widthTheory(P, S.t), color: c.warn, r: 5 });
       OV.plot({ x: D.x + 4, y: y + 2, w: D.w - 8, h: D.y + D.h - y - 6 }, {
         noCard: true, xr: [0, P.tEnd], yr: [0, smax], xlabel: 't', ylabel: 'σ', padL: 40,
-        curves: [{ fn: function (tt) { return widthTheory(P, tt); }, color: c.accent2, width: 2, label: '√(σ₀² + (σ_k ω″ t)²)' }],
+        curves: P.cut ? [] : [{ fn: function (tt) { return widthTheory(P, tt); }, color: c.accent2, width: 2, label: '√(σ₀² + (σ_k ω″ t)²)' }],
         vlines: [{ x: S.t, color: rgba(c.warn, 0.7), dash: [2, 3] }], markers: mks, legendAt: [0.02, 0.02], legendLeft: true
       });
     }
@@ -1164,7 +1166,7 @@
       if (!S.beats) {
         var st = packetStats(P, S.t, 700);
         rows.push(['d²ω/dk²', f3(P.gvd)]);
-        rows.push([T('width σ(t)'), f2(st.width) + ' (' + T('theory') + ' ' + f2(widthTheory(P, S.t)) + ')']);
+        rows.push([T('width σ(t)'), f2(st.width) + (P.cut ? '' : ' (' + T('theory') + ' ' + f2(widthTheory(P, S.t)) + ')')]);
         rows.push([T('peak position'), f2(st.peak)]);
         rows.push([T('expected x₀ + v_gr t'), f2(P.X0 + P.vg * S.t)]);
       }
@@ -1178,7 +1180,7 @@
       rows.push(['ε = ε′ + iε″', f3(eps.re) + ' + ' + f3(eps.im) + 'i']);
       rows.push([T('phase lag φ of x'), deg(O.carg(z))]);
       rows.push(['R (⊥)', (100 * reflN(n)).toFixed(1) + ' %']);
-      rows.push([T('decay length 1/a'), a > 1e-6 ? (1000 / a > 1e5 ? '> 0.1 mm' : fmt(1000 / a) + ' nm') : '∞']);
+      rows.push([T('decay length 1/a'), a > 1e-6 ? (1000 / a > 1e5 ? '> 0.1 mm' : a < 1 ? f2(1 / a) + ' µm' : Math.round(1000 / a) + ' nm') : '∞']);
       ex = explainAtom(n);
     } else if (S.view === 'layers') {
       var L = layers();
@@ -1473,6 +1475,8 @@
     var Ps = makePacket('schr', 4, 0.35, false), s2 = packetStats(Ps, 30, 1600);
     ok('Dispersion: packet peak moves to x₀ + v_gr·t, width follows √(σ₀² + (σ_k ω″ t)²)', approx(sStat.peak, P.X0 + P.vg * t, 0.08) &&
       approx(s2.width, widthTheory(Ps, 30), 0.02 * widthTheory(Ps, 30)));
+    var Pv = makePacket('vac', 4, 0.1, false);
+    ok('Dispersion: a wide non-dispersive packet keeps σ = 1/(2σ_k) from start to end (tails not clipped)', approx(packetStats(Pv, 0, 700).width, 5, 0.01) && approx(packetStats(Pv, Pv.tEnd, 700).width, 5, 0.01));
     var nL = O.lorentzN(1e-4, [{ w0: 4, g: 0.3, f: 2 }]);
     ok('Dispersion: Lorentz n(ω ≪ ω₀) → √(1 + f/ω₀²)', approx(nL.re, Math.sqrt(1 + 2 / 16), 1e-6) && nL.im < 1e-5);
     var sol = layerSolve(0.5, 0.02, 0.05, 6, 4000), nLor = O.csqrt(O.C(1 + sol.chi.re, sol.chi.im)).re;

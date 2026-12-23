@@ -240,7 +240,7 @@
   var TGT_TOP = [4, 3, 2.2, 1.6], TGT_BOT = [1.2, 0.9, 0.7, 0.55, 0.45];
 
   var PRESETS = [
-    { name: "Abbe's experiment", obj: 'grating', a: 2, filter: 'lowpass', NA: 0.6, incoh: false, play: true,
+    { name: "Abbe's experiment", obj: 'grating', a: 2, filter: 'lowpass', NA: 0.6, lam: 532, incoh: false, play: true,
       desc: 'A line grating (a = 2 µm) behind a pupil that slowly closes and opens again (Space pauses). Whenever a pair of orders leaves the pupil the image loses a Fourier component; below NA = λ/a ≈ 0.27 only the 0th order is left and the lines vanish completely, although the object has not changed.' },
     { name: 'Abbe–Porter mesh', obj: 'mesh', a: 2.5, filter: 'slitH', NA: 0.9, slit: 0.03, incoh: false,
       desc: 'A wire mesh diffracts into a 2-D lattice of spots. The horizontal slit passes only the row of spots on the u axis, which come from the vertical wires: the horizontal wires disappear from the image. Switch to the vertical slit to remove the vertical wires instead.' },
@@ -250,11 +250,11 @@
       desc: "Zernike's λ/4 plate shifts the 0th order by π/2 and passes 25 % of its intensity. The diffracted light, 90° out of phase with the background before, now interferes constructively or destructively with it: optical thickness becomes brightness. Set the filter to none to see that the cell is invisible without it." },
     { name: 'Schlieren', obj: 'cell', phi: 0.4, filter: 'schlieren', NA: 0.5, edge: 0, incoh: false,
       desc: 'A knife edge in the focal plane removes half of the spectrum (u < 0). Phase gradients along x tilt the light toward or away from the edge, so slopes appear bright on one side and dark on the other: the relief look of Schlieren photographs of air flow.' },
-    { name: 'low-pass: blurred text', obj: 'text', filter: 'lowpass', NA: 0.1, incoh: false,
+    { name: 'low-pass: blurred text', obj: 'text', filter: 'lowpass', NA: 0.1, lam: 532, incoh: false,
       desc: 'A small pupil (NA = 0.1) keeps only spatial frequencies below NA/λ: details finer than λ/NA ≈ 5 µm are lost, and the coherent image rings at the letter edges. Drag the pupil circle in the Fourier plane outward to sharpen the text.' },
     { name: 'high-pass: edge enhancement', obj: 'text', filter: 'dark', NA: 1, stop: 0.12, incoh: false,
       desc: 'A large central stop removes the low spatial frequencies, i.e. the uniform areas. Only rapid changes survive: the letters turn into bright outlines. This is edge detection by spatial filtering.' },
-    { name: 'coherent vs incoherent', obj: 'target', filter: 'lowpass', NA: 0.4, incoh: false,
+    { name: 'coherent vs incoherent', obj: 'target', filter: 'lowpass', NA: 0.4, lam: 532, incoh: false,
       desc: 'Resolution target behind NA = 0.4. Coherent light: groups with periods below λ/NA ≈ 1.3 µm turn grey. Switch the illumination to incoherent: the cutoff moves to λ/(2NA) ≈ 0.67 µm and the finer groups reappear, with lower contrast.' },
     { name: 'two orders → fringes', obj: 'grating', a: 2, filter: 'orders', orders: 'z1', NA: 1, incoh: false,
       desc: 'Only the 0th and +1st orders pass. Two plane waves interfere into cos² fringes with the period a of the grating. Choose "+1 only" and the image turns uniform: a single plane wave carries no structure.' }
@@ -383,7 +383,7 @@
     } else if (kind === 'text') {
       if (!textCanvas) textCanvas = document.createElement('canvas');
       textCanvas.width = N; textCanvas.height = N;
-      var c2 = textCanvas.getContext('2d'), txt = String(P.text || '').slice(0, 16);
+      var c2 = textCanvas.getContext('2d', { willReadFrequently: true }), txt = String(P.text || '').slice(0, 16);
       c2.fillStyle = '#000'; c2.fillRect(0, 0, N, N);
       var fs = N * 0.3;
       c2.font = 'bold ' + fs + 'px Arial, Helvetica, sans-serif';
@@ -397,47 +397,7 @@
     return { re: re, im: im, N: N, kind: kind };
   }
 
-  /* A local 2-D FFT with precomputed twiddle and bit-reversal tables, rows in
-     place and columns through a transpose: same convention and scaling as
-     O.fft2 (forward e^{-2πi k n/N}, inverse divided by N²) but ~4× faster,
-     which keeps a 256² filter change inside the frame budget. The self-test
-     checks it against O.fft2. */
-  var PLANS = {};
-  function plan(N) {
-    if (PLANS[N]) return PLANS[N];
-    var rev = new Uint32Array(N), cs = new Float64Array(N / 2), sn = new Float64Array(N / 2), bits = Math.round(Math.log(N) / Math.LN2), i, j, b;
-    for (i = 0; i < N; i++) { for (j = 0, b = 0; b < bits; b++) j |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = j; }
-    for (i = 0; i < N / 2; i++) { cs[i] = Math.cos(2 * Math.PI * i / N); sn[i] = Math.sin(2 * Math.PI * i / N); }
-    PLANS[N] = { rev: rev, cs: cs, sn: sn };
-    return PLANS[N];
-  }
-  function fftRows(re, im, N, pl, inv) {
-    var rev = pl.rev, cs = pl.cs, sn = pl.sn, sg = inv ? 1 : -1, r, i, k, size, t;
-    for (r = 0; r < N; r++) {
-      var o = r * N;
-      for (i = 0; i < N; i++) { var j = rev[i]; if (i < j) { t = re[o + i]; re[o + i] = re[o + j]; re[o + j] = t; t = im[o + i]; im[o + i] = im[o + j]; im[o + j] = t; } }
-      for (size = 2; size <= N; size <<= 1) {
-        var half = size >> 1, step = N / size;
-        for (i = 0; i < N; i += size) for (k = 0; k < half; k++) {
-          var wr = cs[k * step], wi = sg * sn[k * step], a = o + i + k, b2 = a + half;
-          var tr = re[b2] * wr - im[b2] * wi, ti = re[b2] * wi + im[b2] * wr;
-          re[b2] = re[a] - tr; im[b2] = im[a] - ti; re[a] += tr; im[a] += ti;
-        }
-      }
-    }
-  }
-  function transpose(a, N) {
-    var i, j, t;
-    for (j = 0; j < N; j++) for (i = j + 1; i < N; i++) { t = a[j * N + i]; a[j * N + i] = a[i * N + j]; a[i * N + j] = t; }
-  }
-  function fft2(re, im, N, inv) {
-    var pl = plan(N), k, n2 = N * N;
-    fftRows(re, im, N, pl, inv);
-    transpose(re, N); transpose(im, N);
-    fftRows(re, im, N, pl, inv);
-    transpose(re, N); transpose(im, N);
-    if (inv) { var sc = 1 / n2; for (k = 0; k < n2; k++) { re[k] *= sc; im[k] *= sc; } }
-  }
+  var fft2 = O.fft2;   /* the table FFT lives in optics.js; Diffraction's aperture view shares it */
 
   function fwd(obj, N) {
     var re = new Float64Array(obj.re), im = new Float64Array(obj.im);
@@ -503,9 +463,26 @@
     for (k = 0; k < n2; k++) { pr[k] /= n0; pi[k] /= n0; }
     return { re: pr, im: pi };
   }
+  /* A clear circular pupil of radius NA has the closed-form OTF
+     (2/π)(arccos ν̂ − ν̂√(1 − ν̂²)), ν̂ = |f|·λ/(2·NA).  It is exact where the
+     N² autocorrelation above wraps around (pupil wider than N/4 bins: NA > 0.85
+     at 532 nm, NA > 0.64 at 400 nm), and it saves two FFTs per mask change. */
+  function circOTF(NA, lamNm, N) {
+    var n2 = N * N, pr = new Float64Array(n2), pi = new Float64Array(n2), q = lamNm / 1000 / FOV / (2 * NA), i, j;
+    for (j = 0; j < N; j++) {
+      var fy = j < N / 2 ? j : j - N;
+      for (i = 0; i < N; i++) {
+        var fx = i < N / 2 ? i : i - N, nu = q * Math.sqrt(fx * fx + fy * fy);
+        pr[j * N + i] = nu < 1 ? 2 / Math.PI * (Math.acos(nu) - nu * Math.sqrt(1 - nu * nu)) : 0;
+      }
+    }
+    return { re: pr, im: pi };
+  }
   function intensitySpectrum(obj, N) {
     var n2 = N * N, re = new Float64Array(n2), im = new Float64Array(n2), k;
-    for (k = 0; k < n2; k++) re[k] = obj.re[k] * obj.re[k] + obj.im[k] * obj.im[k];
+    /* binary gratings: |f_O|² = f_O, whose exact series is obj.re; squaring the band-limited series would alias */
+    var bin = obj.kind === 'grating' || obj.kind === 'mesh';
+    for (k = 0; k < n2; k++) re[k] = bin ? obj.re[k] : obj.re[k] * obj.re[k] + obj.im[k] * obj.im[k];
     fft2(re, im, N, false);
     return { re: re, im: im };
   }
@@ -569,7 +546,7 @@
       C.ik = ik;
       if (S.incoh) {
         if (!C.F2) C.F2 = intensitySpectrum(C.obj, N);
-        if (!C.otf) C.otf = makeOTF(C.Tm, N);
+        if (!C.otf) C.otf = S.filter === 'none' ? circOTF(1, S.lam, N) : S.filter === 'lowpass' ? circOTF(Math.min(1, S.NA), S.lam, N) : makeOTF(C.Tm, N);
         C.img = incoherentImage(C.F2, C.otf, N);
       } else C.img = coherentImage(C.F, C.Tm, N, C.img);
       C.ct = contrast(C.img.I);
@@ -584,7 +561,7 @@
   function orderInfo() {
     var N = NDEF, lu = S.lam / 1000, a = S.a, k0 = Math.round(FOV / a), out = [], m;
     var F = C.F, P0 = F.re[0] * F.re[0] + F.im[0] * F.im[0];
-    var mmax = Math.min(12, Math.floor(N / 2 / k0) - (N / 2 % k0 === 0 ? 1 : 0));
+    var mmax = Math.floor(N / 2 / k0) - (N / 2 % k0 === 0 ? 1 : 0);
     for (m = -mmax; m <= mmax; m++) {
       var fx = m * k0, idx = ((fx % N) + N) % N, p = F.re[idx] * F.re[idx] + F.im[idx] * F.im[idx];
       var s = m * lu / a, t = maskAt(S, s, 0, fx, 0);
@@ -611,7 +588,7 @@
    * ======================================================================= */
   var LAY = null;
   function layout() {
-    var W = OV.W, H = OV.H, top = 64, bot = 48, gap = 12;
+    var W = OV.W, H = OV.H, top = OV.topInset(64), bot = 48, gap = 12;
     var bh = Math.max(118, Math.min(158, Math.round(H * 0.2)));
     var band = { x: 14, y: top, w: W - 28, h: bh };
     var y0 = top + bh + 10, avail = H - bot - y0;
@@ -1314,7 +1291,7 @@
       { v: 'none', label: 'none (all propagating waves)' }, { v: 'lowpass', label: 'low-pass: circular pupil (NA)' },
       { v: 'dark', label: 'high-pass: dark field (stop on 0th order)' }, { v: 'slitH', label: 'horizontal slit' }, { v: 'slitV', label: 'vertical slit' },
       { v: 'orders', label: 'selected orders only' }, { v: 'zernike', label: 'Zernike phase contrast' }, { v: 'schlieren', label: 'Schlieren knife edge' }
-    ], S.filter, function (v) { S.filter = v; syncVis(); render(); });
+    ], S.filter, function (v) { S.filter = v; if (v === 'none' && S.playing) { S.playing = false; syncPlay(); } syncVis(); render(); });
     panel.appendChild(field('Filter T(u,v)', ctl.abFilter));
     ctl.abNA = sliderCtl(0.01, 1, 0.001, S.NA, function (v) { setNA(v); render(); });
     ctl.abFNA = field('pupil NA = sin α', ctl.abNA.node, 'objective aperture');
@@ -1366,7 +1343,7 @@
     syncVis();
   }
   function applyPreset(p) {
-    var keys = ['obj', 'a', 'D', 'phi', 'filter', 'NA', 'stop', 'slit', 'orders', 'zShift', 'zAtt', 'edge', 'incoh'], i;
+    var keys = ['obj', 'a', 'D', 'phi', 'filter', 'NA', 'stop', 'slit', 'orders', 'zShift', 'zAtt', 'edge', 'lam', 'incoh'], i;
     for (i = 0; i < keys.length; i++) if (p[keys[i]] !== undefined) S[keys[i]] = p[keys[i]];
     if (p.a) S.a = snapA(p.a);
     S.row = 0;
@@ -1379,7 +1356,8 @@
   /* NA sweep: NA(t) = 0.05 + 0.85·(1 + cos t)/2 */
   function startSweep() {
     var c = Math.max(-1, Math.min(1, ((S.NA - 0.05) / 0.85) * 2 - 1));
-    S.sweepT = Math.acos(c);
+    /* resume where the sweep was paused (same direction) unless NA was changed meanwhile */
+    if (Math.abs(0.05 + 0.85 * 0.5 * (1 + Math.cos(S.sweepT)) - S.NA) > 1e-3) S.sweepT = Math.acos(c);
     if (S.filter === 'none') { S.filter = 'lowpass'; syncAll(); }
   }
   function syncPlay() {
@@ -1431,11 +1409,14 @@
     /* 1. FFT round trip */
     var ob = makeObject(P({ obj: 'cell' }), N), re = new Float64Array(ob.re), im = new Float64Array(ob.im), err = 0;
     O.fft2(re, im, N, false);
-    var lf = fwd(ob, N), d0 = 0;
-    for (k = 0; k < n2; k++) d0 = Math.max(d0, Math.abs(lf.re[k] - re[k]), Math.abs(lf.im[k] - im[k]));
+    /* independent reference: the plain 1-D transform on every row, then on every column */
+    var qr = new Float64Array(ob.re), qi = new Float64Array(ob.im), lr = new Float64Array(N), li = new Float64Array(N), d0 = 0, x, y;
+    for (y = 0; y < N; y++) { for (x = 0; x < N; x++) { lr[x] = qr[y * N + x]; li[x] = qi[y * N + x]; } O.fft(lr, li, false); for (x = 0; x < N; x++) { qr[y * N + x] = lr[x]; qi[y * N + x] = li[x]; } }
+    for (x = 0; x < N; x++) { for (y = 0; y < N; y++) { lr[y] = qr[y * N + x]; li[y] = qi[y * N + x]; } O.fft(lr, li, false); for (y = 0; y < N; y++) { qr[y * N + x] = lr[y]; qi[y * N + x] = li[y]; } }
+    for (k = 0; k < n2; k++) d0 = Math.max(d0, Math.abs(qr[k] - re[k]), Math.abs(qi[k] - im[k]));
     O.fft2(re, im, N, true);
     for (k = 0; k < n2; k++) err = Math.max(err, Math.abs(re[k] - ob.re[k]), Math.abs(im[k] - ob.im[k]));
-    ok('Fourier optics: FFT round trip FT⁻¹{FT{f}} = f (local table FFT = O.fft2)', err < 1e-12 && d0 < 1e-9);
+    ok('Fourier optics: FFT round trip FT⁻¹{FT{f}} = f (table 2-D FFT = row/column 1-D FFT)', err < 1e-12 && d0 < 1e-9);
     /* 2. Parseval: Σ|f|² = Σ|F|²/N² */
     var tg = makeObject(P({ obj: 'target' }), N), F = fwd(tg, N), s1 = 0, s2 = 0;
     for (k = 0; k < n2; k++) { s1 += tg.re[k] * tg.re[k]; s2 += F.re[k] * F.re[k] + F.im[k] * F.im[k]; }
@@ -1463,6 +1444,18 @@
     var kk = Math.round(FOV / 1), mtf = Math.sqrt(G[kk] * G[kk] + Gi[kk] * Gi[kk]) / Math.sqrt(F2.re[kk] * F2.re[kk] + F2.im[kk] * F2.im[kk]) * (F2.re[0] / G[0]);
     var nu = 0.532 / (2 * 0.4), mtf0 = 2 / Math.PI * (Math.acos(nu) - nu * Math.sqrt(1 - nu * nu));
     ok('Fourier optics: incoherent MTF matches (2/π)(arccos ν̂ − ν̂√(1−ν̂²)) beyond the coherent cutoff', approx(mtf, mtf0, 0.02) && contrast(Iu).V < 1e-6);
+    var co = circOTF(0.4, 532, N), od = 0;
+    for (i = 0; i < n2; i++) od = Math.max(od, Math.abs(co.re[i] - otf.re[i]));
+    ok('Fourier optics: closed-form OTF of a clear pupil agrees with the pupil autocorrelation (NA = 0.4)', od < 0.02 && co.re[0] === 1);
+    /* 7. binary grating, incoherent: |f_O|² = f_O, so I_B = c₀ + 2c₁·MTF·cos(2πx/a) and V = 2c₁·MTF/c₀ */
+    ok('Fourier optics: incoherent grating contrast V = 2c₁·MTF/c₀ (|f_O|² = f_O)', approx(contrast(Ii).V, 2 * Math.sin(Math.PI * DUTY) / Math.PI * mtf / DUTY, 1e-3));
+    /* 8. the order list reaches the last propagating order: a = 8 µm, 532 nm → ±14 (c₁₅ = 0, |m| ≥ 16 evanescent) */
+    var sv = [S.obj, S.a, S.lam, S.filter], top = 0, oi;
+    S.obj = 'grating'; S.a = 8; S.lam = 532; S.filter = 'none';
+    pipeline(); oi = orderInfo();
+    S.obj = sv[0]; S.a = sv[1]; S.lam = sv[2]; S.filter = sv[3];
+    for (i = 0; i < oi.length; i++) if (present(oi[i]) && oi[i].pass) top = Math.max(top, Math.abs(oi[i].m));
+    ok('Fourier optics: order list reaches the last propagating order (a = 8 µm, 532 nm: ±14)', top === 14);
   });
 
   VF.Abbe = { makeObject: makeObject, fwd: fwd, buildMask: buildMask, coherentImage: coherentImage, makeOTF: makeOTF, intensitySpectrum: intensitySpectrum, incoherentImage: incoherentImage, contrast: contrast };

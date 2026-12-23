@@ -26,7 +26,9 @@ completely offline.
 > If your browser is strict about local files, serve the folder instead: run `python -m http.server`
 > here and open `http://localhost:8000`.
 
-A badge in the top bar (`✓ passed/total`) shows the built-in self-tests passing on every load.
+The count in the top bar (`✓ passed/total`) is the built-in self-test suite, run in your browser on every
+load, just after the first picture is drawn. It stays quiet while everything passes and turns red if
+anything fails.
 
 ## Twenty-seven labs
 
@@ -148,12 +150,25 @@ Examples: `-y/rho^2` · `x/r^3` · `exp(-(x^2+y^2+z^2))` · `sin(x - t)`.
 
 ## Controls and interface
 
-Left-drag **orbit** · right-drag or Shift+drag **pan** · wheel **zoom** · **Space** play/pause ·
-**R** reset view.
+| | |
+|---|---|
+| Mouse | drag to **orbit**, right-drag or Shift+drag to **pan**, wheel to **zoom** |
+| Touch | one finger orbits, two fingers pinch-zoom and pan |
+| Keys | **Space** play / pause · **R** reset the view · **[** hide or show the side panel · **?** help · **Esc** close help |
 
-The sun/moon button switches dark and light and the language button switches the whole interface
-between **English and German**, help manual included. Both choices are remembered. **`⤓ Save`**
+The top bar is one row: the group switch (Math / Physics / Optics), the labs of that group, and on the
+right the view actions (reset, save as PNG), the language (**English / German**, help manual included)
+and the theme. Without a saved choice the theme follows the system's light / dark setting. Saving
 downloads the current view as a high-resolution PNG captioned with the expression.
+
+The address names the open lab (`index.html#quantum`), so a reload stays where you were and a link
+opens the lab it names.
+
+In the side panel, click a section heading to fold it (remembered per lab), drag the panel's edge to
+resize it, or hide it altogether to give the plot the whole window.
+
+The chrome is deliberately colourless: every colour on screen is data (a colormap, an axis, a curve, a
+wavelength). The renderer only redraws when something changed, so an idle or paused lab uses no GPU.
 
 ## How it's built
 
@@ -189,7 +204,7 @@ section (`OV.addHelp`) and its self-tests (`VF.extraTests`), so a lab stays one 
 The math core is covered by in-app self-tests spanning the parser, linear algebra, field operators,
 automatic differentiation, line integrals, manifold geometry, Lorentz boosts, the Schrödinger
 eigensolver, RK4 dynamics, Fourier analysis, every field-designer property, exact PDE mode evolution and
-scattering against closed forms. They run on every load and report to the badge in the top bar.
+scattering against closed forms. They run on every load and report to the count in the top bar.
 
 ## License
 

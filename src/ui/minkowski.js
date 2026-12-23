@@ -93,6 +93,10 @@
 
   function toggleMinkPlay() {
     state.minkPlaying = !state.minkPlaying;
+    /* β was set by hand or by a scenario since the last frame: start the swing
+       there instead of jumping to wherever the animation phase was left */
+    if (state.minkPlaying && Math.abs(VF.Mink.betaOf(MINK_PHI_MAX * Math.sin(state.minkPhase)) - state.minkBeta) > 1e-9)
+      state.minkPhase = Math.asin(Math.max(-1, Math.min(1, VF.Mink.rapidity(clampBeta(state.minkBeta)) / MINK_PHI_MAX)));
     ctl.minkPlay.textContent = state.minkPlaying ? T('❚❚ Pause boost') : T('▶ Animate boost');
     ctl.minkPlay.classList.toggle('active', state.minkPlaying);
   }

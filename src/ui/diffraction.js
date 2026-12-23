@@ -134,6 +134,7 @@
     'Fraunhofer pattern': 'Fraunhofer-Beugungsbild', 'Screen image': 'Schirmbild', 'Screen image: photon detections': 'Schirmbild: Photonen-Nachweise',
     'missing': 'fehlt', 'secondary maxima': 'Nebenmaxima', 'photons': 'Photonen', 'detections': 'Nachweise',
     'Sodium doublet in order': 'Natrium-Doppellinie in Ordnung', 'sum': 'Summe', 'resolved': 'aufgelöst', 'not resolved': 'nicht aufgelöst',
+    'this order does not exist (mλ > a)': 'diese Ordnung gibt es nicht (mλ > a)',
     'wavelength equivalent a·sinθ/m (nm)': 'Wellenlängen-Äquivalent a·sinθ/m (nm)', 'needed': 'nötig',
     'luminance (white light)': 'Leuchtdichte (weißes Licht)',
     'Aperture f(x, y)': 'Blende f(x, y)', 'Far field |F(u, v)|²': 'Fernfeld |F(u, v)|²', 'Cut through the centre (v = 0)': 'Schnitt durch die Mitte (v = 0)',
@@ -297,7 +298,7 @@
     var h = 0.61 * sep, lo = -h - 0.25, hi = h + 0.25, n = 500, i, v = [], maxima = [];
     for (i = 0; i <= n; i++) v.push(twoAiry(lo + (hi - lo) * i / n, sep, ratio));
     var gmax = 0; for (i = 0; i <= n; i++) if (v[i] > gmax) gmax = v[i];
-    for (i = 1; i < n; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > 0.2 * gmax) maxima.push(i);
+    for (i = 1; i < n; i++) if (v[i] >= v[i - 1] && v[i] > v[i + 1] && v[i] > 0.2 * gmax * Math.min(1, ratio)) maxima.push(i);
     if (maxima.length < 2) return { dip: 1, two: false };
     var a = maxima[0], b = maxima[maxima.length - 1], mn = Infinity;
     for (i = a; i <= b; i++) if (v[i] < mn) mn = v[i];
@@ -346,14 +347,15 @@
   /* aperture × beam on the grid (2×2 supersampled); comp: complementary screen */
   function buildAperture(shape, D, rotDeg, comp, uniform) {
     var a = new Float64Array(NG * NG), ca = Math.cos(rotDeg * PI / 180), sa = Math.sin(rotDeg * PI / 180), i, j, q;
-    var off = [-0.25, 0.25];
+    var off = [-0.25, 0.25], lim = 0.85 * D + 0.5;              /* no shape reaches beyond this radius (slit corner: 0.81 D) */
     for (j = 0; j < NG; j++) for (i = 0; i < NG; i++) {
-      var x0 = (i - NG / 2) * DXA, y0 = (NG / 2 - j) * DXA, cov = 0;
-      for (q = 0; q < 4; q++) {
+      var x0 = (i - NG / 2) * DXA, y0 = (NG / 2 - j) * DXA, cov = 0, r = Math.sqrt(x0 * x0 + y0 * y0);
+      if (r > lim && !comp) continue;                             /* outside every shape: stays 0 */
+      if (r <= lim) for (q = 0; q < 4; q++) {
         var x = x0 + off[q & 1] * DXA, y = y0 + off[q >> 1] * DXA;
         if (shapeIn(shape, ca * x + sa * y, -sa * x + ca * y, D)) cov += 0.25;
       }
-      var r = Math.sqrt(x0 * x0 + y0 * y0), B = uniform ? 1 : Math.exp(-Math.pow(r / BEAM_R, 4));
+      var B = uniform ? 1 : Math.exp(-Math.pow(r / BEAM_R, 4));
       a[j * NG + i] = B * (comp ? 1 - cov : cov);
     }
     return a;
@@ -372,6 +374,7 @@
      ========================================================================= */
   var TOP = 64, BOT = 48, LAY = null;
   function layout() {
+    TOP = Math.min(OV.topInset(64), 130);       /* the formula box wraps to two lines in some views */
     var W = OV.W, H = OV.H, ah = H - TOP - BOT, wide = W >= 760, L = { W: W, H: H, wide: wide }, w2, h1;
     if (S.view === 'tank') {
       var pw = Math.round(clamp(W * 0.22, 150, 250));
@@ -828,42 +831,45 @@
     FC = { n: ncol, xs: xs, I: I, X: X, Y: Y, Z: Z, white: white };
     return FC;
   }
-  /* ---- photons ---- */
-  var PH = { key: '', cdf: null, lams: null, nb: 0, hist: null, nh: 120, n: 0, list: [], film: null, filmKey: '', drawn: 0, Z: 1, theo: null };
+  /* ---- photons (nh odd: the central maximum gets a histogram bin of its own) ---- */
+  var PH = { key: '', cdf: null, wl: null, lams: null, nb: 0, hist: null, nh: 121, n: 0, list: [], film: null, filmKey: '', drawn: 0, Z: 1, theo: null };
   function photonSetup() {
     var p = fPar(), xr = fXr(), lams = fLams(), key = [p.kind, p.b, p.a, p.N, p.D, S.fLight, S.lam, S.fAxis, xr].join('|');
     if (PH.key === key) return;
-    PH.key = key; PH.lams = lams; PH.nb = 1200; PH.cdf = []; PH.n = 0; PH.list = []; PH.drawn = 0; PH.filmKey = '';
+    PH.key = key; PH.lams = lams; PH.nb = 10 * PH.nh; PH.cdf = []; PH.n = 0; PH.list = []; PH.drawn = 0; PH.filmKey = '';
     PH.hist = new Float64Array(PH.nh);
-    var j, i, nb = PH.nb, Ztot = 0, theo = new Float64Array(PH.nh);
+    var j, i, nb = PH.nb, per = nb / PH.nh, Ztot = 0, wsum = 0, theo = new Float64Array(PH.nh);
+    PH.wl = [];
     for (j = 0; j < lams.length; j++) {
       var lam = lams[j] / 1000, c = new Float64Array(nb + 1), acc = 0;
       for (i = 0; i < nb; i++) {
         var xa = -xr + 2 * xr * i / nb, xb = -xr + 2 * xr * (i + 1) / nb, sa = toS(xa), sb = toS(xb), avg = 0, q;
-        for (q = 0; q < 6; q++) avg += fraunI(p.kind, sa + (sb - sa) * (q + 0.5) / 6, p.b, p.a, p.N, p.D, lam);
-        avg /= 6;
-        if (p.kind === 'grating' && p.N > 12) {                        /* narrow principal maxima: add their integrated weight */
-          var m0 = Math.ceil(Math.min(sa, sb) * p.a / lam), m1 = Math.floor(Math.max(sa, sb) * p.a / lam), m;
-          for (m = m0; m <= m1; m++) avg = Math.max(avg, fraunI(p.kind, m * lam / p.a, p.b, p.a, p.N, p.D, lam) * Math.min(1, lam / (p.N * p.a) / Math.abs(sb - sa)));
+        /* bin width in units of the principal-maximum width λ/(N·a): sample finely enough to integrate the peaks */
+        var fine = p.kind === 'grating' ? Math.abs(sb - sa) * p.N * p.a / lam : 0, nq = clamp(Math.ceil(1.5 * fine), 6, 24);
+        if (fine > 16) {                                               /* peaks far narrower than a bin: each order carries the area λ/(N·a) */
+          var m0 = Math.ceil(Math.min(sa, sb) * p.a / lam), m1 = Math.ceil(Math.max(sa, sb) * p.a / lam) - 1, m;
+          for (m = m0; m <= m1; m++) avg += fraunI(p.kind, m * lam / p.a, p.b, p.a, p.N, p.D, lam) / fine;
+        } else {
+          for (q = 0; q < nq; q++) avg += fraunI(p.kind, sa + (sb - sa) * (q + 0.5) / nq, p.b, p.a, p.N, p.D, lam);
+          avg /= nq;
         }
+        /* comparison curve: mean over the wavelengths, binned like the histogram */
+        theo[Math.floor(i / per)] += avg / (per * lams.length);
         acc += avg; c[i + 1] = acc;
       }
       for (i = 0; i <= nb; i++) c[i] /= acc || 1;
       PH.cdf.push(c);
+      wsum += acc; PH.wl.push(wsum);                                   /* a wavelength is drawn in proportion to its light inside the window */
     }
-    /* comparison curve: mean over the wavelengths, binned like the histogram */
-    for (i = 0; i < PH.nh; i++) {
-      var x0 = -xr + 2 * xr * i / PH.nh, x1 = -xr + 2 * xr * (i + 1) / PH.nh, sum = 0, qq;
-      for (j = 0; j < lams.length; j++) for (qq = 0; qq < 8; qq++) sum += fraunI(p.kind, toS(x0 + (x1 - x0) * (qq + 0.5) / 8), p.b, p.a, p.N, p.D, lams[j] / 1000);
-      theo[i] = sum / (8 * lams.length); Ztot += theo[i];
-    }
+    for (i = 0; i < PH.nh; i++) Ztot += theo[i];
     PH.theo = theo; PH.Z = Ztot;
   }
   function emitPhotons(n) {
     photonSetup();
     var xr = fXr(), i;
     for (i = 0; i < n; i++) {
-      var li = Math.floor(Math.random() * PH.lams.length), c = PH.cdf[li], u = Math.random(), lo = 0, hi = PH.nb;
+      var uw = Math.random() * PH.wl[PH.wl.length - 1], li = 0; while (li < PH.wl.length - 1 && PH.wl[li] < uw) li++;
+      var c = PH.cdf[li], u = Math.random(), lo = 0, hi = PH.nb;
       while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (c[mid] < u) lo = mid; else hi = mid; }
       var fr = (u - c[lo]) / Math.max(1e-12, c[lo + 1] - c[lo]);
       var x = -xr + 2 * xr * (lo + clamp(fr, 0, 1)) / PH.nb;
@@ -1033,6 +1039,7 @@
       legendAt: [1, 0.04]
     });
     var ok = R >= need;
+    if (m * l2 >= p.a) { OV.pill('✗ ' + T('this order does not exist (mλ > a)'), G.x0 + 8, G.y0 + 12, c.pink, 12, 'left'); return; }   /* sinθ = mλ/a > 1: nothing to resolve */
     OV.pill((ok ? '✓ ' + T('resolved') : '✗ ' + T('not resolved')) + '  (mN ' + (ok ? '≥' : '<') + ' ' + Math.round(need) + ')', G.x0 + 8, G.y0 + 12, ok ? c.good : c.pink, 12, 'left');
   }
 
@@ -1132,7 +1139,7 @@
   /* =========================================================================
      VIEW 4: RAYLEIGH CRITERION
      ========================================================================= */
-  var RI = null, riKey = '';
+  var RI = null, riKey = '', dipPts = null, dipKey = null;   /* dip curve: depends on the brightness ratio only */
   function raylWindow() { return Math.max(2.4, 0.61 * S.rSep + 1.9); }
   function drawRayl() {
     var c = OV.col(), ctx = OV.ctx, im = LAY.img, sep = S.rSep, ratio = S.rRatio, hw = raylWindow(), P = rgb255(S.lam);
@@ -1181,10 +1188,11 @@
       legendAt: [1, 0.02]
     });
     /* dip vs separation */
-    var sp = sparrowSep(ratio), d = dipOf(sep, ratio);
+    var sp = sparrowSep(ratio), d = dipOf(sep, ratio), k;
+    if (dipKey !== ratio) { dipKey = ratio; dipPts = []; for (k = 0; k <= 160; k++) dipPts.push([0.3 + 1.9 * k / 160, dipOf(0.3 + 1.9 * k / 160, ratio).dip]); }
     var G = OV.plot(LAY.dip, {
       title: T('Dip between the peaks'), xr: [0.3, 2.2], yr: [0, 1.08], xlabel: T('separation in units of 1.22 λ/D'), ylabel: T('I_min / I_max'), padL: 50,
-      curves: [{ fn: function (x) { return dipOf(x, ratio).dip; }, n: 160, color: lc, width: 2.2 }],
+      curves: [{ pts: dipPts, color: lc, width: 2.2 }],
       vlines: [{ x: 1, color: c.good, label: 'Rayleigh', dash: [5, 4] }, { x: sp, color: c.orange, label: 'Sparrow', dash: [5, 4], row: 1 }, { x: sep, color: c.warn, dash: [1, 0], width: 1.6 }],
       bands: [{ x0: 0.3, x1: sp, color: c.light ? 'rgba(194,24,155,0.07)' : 'rgba(255,92,200,0.08)' }],
       markers: [{ x: sep, y: d.dip, color: c.warn }]
@@ -1383,7 +1391,7 @@
         if (p.kind !== 'single') {
           rows.push([T('fringe period λ/a'), fx(rl / p.a, 4), true]);
           rows.push([T('highest order m_max = a/λ'), '' + Math.floor(p.a / rl)]);
-          var miss = [], m; for (m = 1; m <= Math.floor(p.a / rl) && miss.length < 4; m++) { var qb = m * p.b / p.a; if (Math.abs(qb - Math.round(qb)) < 0.03) miss.push('±' + m); }
+          var miss = [], m; for (m = 1; m <= Math.floor(p.a / rl) && miss.length < 4; m++) { var qb = m * p.b / p.a; if (Math.round(qb) !== 0 && Math.abs(qb - Math.round(qb)) < 0.03) miss.push('±' + m); }
           rows.push([T('missing orders'), miss.length ? miss.join(', ') : T('none')]);
         }
         if (p.kind === 'grating') rows.push([T('central peak width'), 'Δsinθ = 2λ/(Na) = ' + fx(2 * rl / (p.N * p.a), 5)]);
@@ -1478,7 +1486,8 @@
         var r = dragRef.rot - (a - dragRef.a) * 180 / PI; r = ((r % 180) + 180) % 180;
         S.aRot = Math.round(r); setSync('dfARot', S.aRot); render();
       } else if (drag === 'rsepImg') {
-        var sq = LAY.imgSq, u = Math.abs((x - (sq.x + sq.s / 2)) / (sq.s / 2) * sq.hw);
+        /* inverse of raylWindow(): the window widens with the separation, so solve for the source under the pointer */
+        var sq = LAY.imgSq, f = Math.min(0.99, Math.abs((x - (sq.x + sq.s / 2)) / (sq.s / 2))), u = Math.max(2.4 * f, 1.9 * f / (1 - f));
         S.rSep = clamp(+(u / 0.61).toFixed(3), 0.3, 2.5); setSync('dfRSep', S.rSep); render();
       } else if (drag === 'rsepG') { S.rSep = clamp(+LAY.dipG.iX(x).toFixed(3), 0.3, 2.5); setSync('dfRSep', S.rSep); render(); }
       else if (drag === 'zR') {
@@ -1577,7 +1586,7 @@
     if (S.view === 'rayl' && s.rSep < 0) S.rSep = +sparrowSep(1).toFixed(3);
     if (s.nf) S.zL = +(S.zR * S.zR / (S.lam * s.nf) * 1000).toPrecision(4);
     if (S.view === 'fraun') { S.fCur = null; if (S.photons) { clearPhotons(); S.play.fraun = true; } }
-    syncAll();
+    syncAll(); syncPlay();
     ctl.dfDesc.innerHTML = '<b>' + T(pr.name) + '</b>: ' + T(pr.desc);
     render();
   }
@@ -1810,6 +1819,41 @@
     ok('Diffraction: Fresnel on-axis I = 4 sin²(πN_F/2) (hole), Poisson spot I = I₀ (disc)', good);
     /* 6: Rayleigh dip ≈ 0.735, Sparrow at 0.947 λ/D */
     ok('Diffraction: Rayleigh dip 0.735 and Sparrow limit 0.947 λ/D', approx(dipOf(1, 1).dip, 0.735, 0.004) && approx(1.22 * sparrowSep(1), 0.947, 0.006));
+    /* 7: a faint companion is still a second maximum: beyond the first dark ring the dip is deep */
+    var dF = dipOf(2, 0.15);
+    ok('Diffraction: a faint companion (15 %) at twice the Rayleigh distance is a second peak behind a deep dip', dF.two && dF.dip < 0.01 && sparrowSep(0.15) < 1.25);
+    /* 8: photon statistics. Grating orders carry the slit envelope sinc²(mπb/a); for white light the
+       expected histogram is the binned mean intensity over the wavelengths (the comparison curve) */
+    var sK = ['fAp', 'fb', 'fa', 'fN', 'fLight', 'fAxis', 'fZoom', 'lam'], keepS = {}, keepP = {}, kk, j;
+    for (i = 0; i < sK.length; i++) keepS[sK[i]] = S[sK[i]];
+    for (kk in PH) if (PH.hasOwnProperty(kk)) keepP[kk] = PH[kk];
+    var okOrders = false, worstP = 1;
+    try {
+      S.fAp = 'grating'; S.fb = 1.2; S.fa = 3.33; S.fN = 400; S.fLight = 'mono'; S.fAxis = 'sin'; S.fZoom = 1; S.lam = 589;
+      PH.key = ''; photonSetup();
+      var xrP = fXr(), cP = PH.cdf[0], per = 0.589 / 3.33;
+      var mass = function (mo) { return cP[Math.round((mo * per + per / 4 + xrP) / (2 * xrP) * PH.nb)] - cP[Math.round((mo * per - per / 4 + xrP) / (2 * xrP) * PH.nb)]; };
+      var e1 = Math.pow(sinc(PI * 1.2 / 3.33), 2), e2 = Math.pow(sinc(2 * PI * 1.2 / 3.33), 2);
+      okOrders = approx(mass(1) / mass(0), e1, 0.02) && approx(mass(-1) / mass(0), e1, 0.02) && approx(mass(2) / mass(0), e2, 0.01);
+      S.fAp = 'single'; S.fb = 5; S.fLight = 'white';
+      PH.key = ''; photonSetup();
+      var lamsP = fLams(), xrW = fXr(), wTot = PH.wl[PH.wl.length - 1], ref = [], refSum = 0;
+      worstP = 0;
+      for (i = 0; i < PH.nh; i++) {
+        var acc = 0, q;
+        for (j = 0; j < lamsP.length; j++) for (q = 0; q < 40; q++) acc += fraunI('single', -xrW + 2 * xrW * (i + (q + 0.5) / 40) / PH.nh, 5, 5, 1, 0, lamsP[j] / 1000);
+        ref.push(acc); refSum += acc;
+      }
+      for (i = 0; i < PH.nh; i++) {
+        var pb = 0, stepP = PH.nb / PH.nh;
+        for (j = 0; j < lamsP.length; j++) pb += (PH.wl[j] - (j ? PH.wl[j - 1] : 0)) / wTot * (PH.cdf[j][(i + 1) * stepP] - PH.cdf[j][i * stepP]);
+        worstP = Math.max(worstP, Math.abs(pb - ref[i] / refSum) / (ref[i] / refSum), Math.abs(PH.theo[i] / PH.Z - ref[i] / refSum) / (ref[i] / refSum));
+      }
+    } finally {
+      for (i = 0; i < sK.length; i++) S[sK[i]] = keepS[sK[i]];
+      for (kk in keepP) PH[kk] = keepP[kk];
+    }
+    ok('Diffraction: photon statistics: grating orders weighted by sinc²(mπb/a), white light follows the binned mean intensity', okOrders && worstP < 0.01);
   });
 
   K.lab({

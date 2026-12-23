@@ -290,7 +290,7 @@
     { name: 'camera', lenses: [[0, 5]], obj: [-60, 6], span: 90, cx: -15, screen: 5.5, desc: 'A distant object focuses close to f. The sensor (screen) must sit exactly at b: drag the screen and watch the blur spot. Focusing a camera = moving lens and sensor apart (1/g + 1/b = 1/f).' },
     { name: 'Kepler telescope', lenses: [[-12, 20], [13, 5]], inf: 3, span: 80, cx: 0, desc: 'Objective f₁ = 20, eyepiece f₂ = 5, separated by f₁ + f₂: AFOCAL. Parallel light in → parallel light out, the angle magnified by Γ = −f₁/f₂ = −4 (inverted).' },
     { name: 'Galilei telescope', lenses: [[-8, 20], [7, -5]], inf: 3, span: 70, cx: 0, desc: 'Diverging eyepiece at distance f₁ + f₂ = 15: also afocal but Γ = +4, an upright image (opera glasses).' },
-    { name: 'microscope', lenses: [[-12, 2.5], [10, 5]], obj: [-15, 0.6], span: 50, cx: 0, desc: 'Objective with short f₁ makes a real, enlarged intermediate image just inside the focus of the eyepiece, which acts as a magnifier: total magnification ≈ (tube length/f₁)·(25 cm/f₂).' },
+    { name: 'microscope', lenses: [[-12, 2.5], [6.5, 5]], obj: [-15, 0.6], span: 50, cx: 0, desc: 'Objective with short f₁ makes a real, enlarged intermediate image just inside the focus of the eyepiece, which acts as a magnifier: total magnification ≈ (tube length/f₁)·(25 cm/f₂).' },
     { name: 'two lenses: H, H\'', lenses: [[-5, 12], [5, 18]], obj: [-35, 4], span: 100, cx: 5, desc: 'A system of two thin lenses behaves like ONE thick lens with principal planes H and H\': measure g from H and b from H\' and 1/f = 1/g + 1/b holds again with the system focal length 1/f = 1/f₁ + 1/f₂ − d/(f₁f₂).' }
   ];
   var TRACE_PRESETS = [
@@ -298,7 +298,7 @@
     { name: 'chromatic aberration', scene: 'lens', partial: false, white: true, boost: 3, lR1: 14, lR2: -14, lD: 3, lAp: 3, beamH: 2, beamAng: 0, desc: 'n depends on λ (dispersion): blue is refracted more than red, so the focal length is shorter for blue. Dispersion is boosted here to make the colour fringes obvious.' },
     { name: 'plano-convex, flat side first', scene: 'lens', partial: false, white: false, lR1: 1e6, lR2: -10, lD: 3, lAp: 4.5, beamH: 4.3, beamAng: 0, desc: 'Same lens power, wrong orientation: with the flat side facing the parallel beam all the bending happens at one surface and the spherical aberration is about four times larger. Turn it round (next preset).' },
     { name: 'plano-convex, curved side first', scene: 'lens', partial: false, white: false, lR1: 10, lR2: 1e6, lD: 3, lAp: 4.5, beamH: 4.3, beamAng: 0, desc: 'Curved side toward the parallel light: the bending is shared between both surfaces, much smaller spherical aberration. Rule of thumb: the curved side faces the more parallel beam.' },
-    { name: 'prism (white light)', scene: 'prism', partial: true, white: true, boost: 1, glass: 'SF11', prA: 60, prIn: 55, desc: 'Each colour is refracted twice; the deviation depends on n(λ), so white light fans out into a spectrum (Newton). The graph shows the deviation δ vs the angle of incidence: at minimum deviation the ray passes symmetrically.' },
+    { name: 'prism (white light)', scene: 'prism', partial: true, white: true, boost: 1, glass: 'SF11', prA: 60, prIn: 63.7, desc: 'Each colour is refracted twice; the deviation depends on n(λ), so white light fans out into a spectrum (Newton). The graph shows the deviation δ vs the angle of incidence: at minimum deviation the ray passes symmetrically.' },
     { name: 'glass slab', scene: 'slab', partial: true, white: false, glass: 'BK7', beamAng: 35, desc: 'A plane-parallel plate shifts a ray sideways but does not change its direction: both refractions cancel (n₁ sinθ₁ = n₂ sinθ₂ = n₁ sinθ₁\'). Weak partial reflections bounce back and forth.' },
     { name: 'optical fibre', scene: 'fiber', partial: true, white: false, fbN1: 1.6, fbN2: 1.45, fbAng: 12, desc: 'Light is trapped in the core by total internal reflection as long as it enters within the acceptance cone sinθ_max = √(n₁² − n₂²) (numerical aperture). Increase the angle beyond it and the rays leak into the cladding.' }
   ];
@@ -358,10 +358,16 @@
   }
   /* image of the object tip after each lens (ABCD from object plane) */
   function images(lens) {
-    var M = [[1, 0], [0, 1]], xprev = S.obj.x, out = [], i;
+    var M = [[1, 0], [0, 1]], xprev = S.obj.inf ? lens[0].x : S.obj.x, out = [], i;
     for (i = 0; i < lens.length; i++) {
       M = O.mMul(O.mProp(lens[i].x - xprev), M); M = O.mMul(O.mThin(lens[i].f), M); xprev = lens[i].x;
       var A = M[0][0], B = M[0][1], Cc = M[1][0], D = M[1][1];
+      if (S.obj.inf) {                /* parallel bundle of slope u₀ (M from the first lens): it meets where y′ no longer depends on y, b = −A/C */
+        if (Math.abs(Cc) < 1e-9) { out.push({ inf: true, after: i }); continue; }
+        var bi = -A / Cc;
+        out.push({ x: lens[i].x + bi, b: bi, m: 0, h: (B + bi * D) * Math.tan(S.obj.ang * DEG), after: i, inf: false });
+        continue;
+      }
       if (Math.abs(D) < 1e-9) { out.push({ inf: true, after: i }); continue; }
       var b = -B / D, m = A + b * Cc;
       out.push({ x: lens[i].x + b, b: b, m: m, h: m * S.obj.h, after: i, inf: false });
@@ -474,7 +480,7 @@
       var SX = map.X(S.screen.x);
       OV.line(SX, sc.y + 24, SX, sc.y + sc.h - 24, c.text, 4);
       var spread = 0; if (screenHits.length > 1) { var mn = Math.min.apply(null, screenHits), mxv = Math.max.apply(null, screenHits); spread = mxv - mn; }
-      OV.pill(T('screen') + ' · ' + T('blur') + ' ' + fmt(spread) + ' cm', SX + 8, sc.y + 30, spread < 0.05 ? c.good : c.text, 12, 'left');
+      OV.pill(T('screen') + (screenHits.length > 1 ? ' · ' + T('blur') + ' ' + fmt(spread) + ' cm' : ''), SX + 8, sc.y + 30, screenHits.length > 1 && spread < 0.05 ? c.good : c.text, 12, 'left');
     }
     if (S.showGraph && lens.length === 1 && !S.obj.inf) drawLensGraph(lens[0]);
   }
@@ -586,6 +592,11 @@
   function lensObj(R1, R2, d, h, nfn) {
     var v1 = -d / 2, v2 = d / 2;
     function sx(R, v, y) { if (Math.abs(R) > 1e5) return v; var c = v + R; return c - (R > 0 ? 1 : -1) * Math.sqrt(Math.max(0, R * R - y * y)); }
+    if (sx(R1, v1, h) > sx(R2, v2, h)) {          /* strongly curved surfaces meet inside the aperture: the lens ends at that sharp edge */
+      var lo = 0, hi = h, it;
+      for (it = 0; it < 40; it++) { var mid = (lo + hi) / 2; if (sx(R1, v1, mid) > sx(R2, v2, mid)) hi = mid; else lo = mid; }
+      h = lo;
+    }
     function surfHit(R, v, p, d2, front) {
       if (Math.abs(R) > 1e5) {
         if (Math.abs(d2[0]) < 1e-14) return null;
@@ -635,7 +646,7 @@
     var objs = [], src = null;
     if (S.scene === 'lens') {
       var Lo = lensObj(S.lR1, S.lR2, S.lD, S.lAp, nGlass); objs.push(Lo);
-      src = { type: 'beam', x: -16, h: Math.min(S.beamH, S.lAp * 0.98), ang: S.beamAng };
+      src = { type: 'beam', x: -16, h: Math.min(S.beamH, Lo.edge * 0.98), ang: S.beamAng };
     } else if (S.scene === 'prism') {
       var a = S.prA * DEG, side = 9, hgt = side * Math.cos(a / 2), half = side * Math.sin(a / 2);
       var P = [[0, hgt * 0.62], [half, -hgt * 0.38], [-half, -hgt * 0.38]];
@@ -790,9 +801,11 @@
     }
     var n0 = nGlass(545), dmin = 2 * Math.asin(n0 * Math.sin(A / 2)) - A, cur = prismDeviation(S.prIn * DEG, n0, A);
     if (!isFinite(ymin)) return;
-    OV.plot(LAY.gr, { title: T('Deviation δ vs angle of incidence'), xr: [0, 90], yr: [ymin - 2, Math.min(ymax, ymin + 45)], xlabel: T('θ_in (°)'), ylabel: 'δ (°)', curves: curves,
+    /* top right: the spectrum leaves towards the lower right, where the other scenes keep their graph */
+    var gr = { x: LAY.gr.x, y: LAY.sc.y + 10, w: LAY.gr.w, h: LAY.gr.h };
+    OV.plot(gr, { title: T('Deviation δ vs angle of incidence'), xr: [0, 90], yr: [ymin - 2, Math.min(ymax, ymin + 45)], xlabel: T('θ_in (°)'), ylabel: 'δ (°)', curves: curves,
       vlines: [{ x: S.prIn, color: c.warn, label: 'θ_in', dash: [1, 0] }], hlines: [{ y: dmin / DEG, color: c.muted }],
-      markers: [{ x: S.prIn, y: cur / DEG, color: c.warn, label: isFinite(cur) ? 'δ = ' + fmt(cur / DEG) + '°' : '' }], legendAt: [0.98, 0.02] });
+      markers: [{ x: S.prIn, y: cur / DEG, color: c.warn, label: isFinite(cur) ? 'δ = ' + fmt(cur / DEG) + '°' : '' }], legendAt: [0.02, 0.02] });   /* small angles are totally reflected: that corner is always empty */
   }
 
   /* ======================================================================== */
@@ -941,11 +954,12 @@
       rows.push([T('Abbe number') + ' ν_d', ((nGlass(587.6) - 1) / (nGlass(486.1) - nGlass(656.3))).toFixed(1)]);
       if (S.scene === 'prism') {
         var A = S.prA * DEG, dmin = 2 * Math.asin(nGlass(545) * Math.sin(A / 2)) - A;
-        rows.push(['δ_min (545 nm)', fmt(dmin / DEG) + '°', true]);
-        rows.push([T('spread 430–660 nm'), fmt((prismDeviation(S.prIn * DEG, nGlass(430), A) - prismDeviation(S.prIn * DEG, nGlass(660), A)) / DEG) + '°']);
+        var spr = (prismDeviation(S.prIn * DEG, nGlass(430), A) - prismDeviation(S.prIn * DEG, nGlass(660), A)) / DEG;   /* NaN: totally reflected at the second face */
+        rows.push(['δ_min (545 nm)', isFinite(dmin) ? fmt(dmin / DEG) + '°' : '—', true]);
+        rows.push([T('spread 430–660 nm'), isFinite(spr) ? fmt(spr) + '°' : '—']);
       }
       if (S.scene === 'lens') {
-        var xp = axisCrossing(0.02, S.white ? 587.6 : S.lam), xm = axisCrossing(S.lAp * 0.95, S.white ? 587.6 : S.lam);
+        var xp = axisCrossing(0.02, S.white ? 587.6 : S.lam), xm = axisCrossing(lensObj(S.lR1, S.lR2, S.lD, S.lAp, nGlass).edge * 0.95, S.white ? 587.6 : S.lam);
         rows.push([T('paraxial focus'), fmt(xp) + ' cm', true]); rows.push([T('marginal focus'), fmt(xm) + ' cm']); rows.push([T('longitudinal aberration'), fmt(xp - xm) + ' cm']);
       }
       if (S.scene === 'fiber') { var na = Math.sqrt(Math.max(0, S.fbN1 * S.fbN1 - S.fbN2 * S.fbN2)); rows.push(['NA', na.toFixed(3), true]); rows.push(['θ_c ' + T('core/cladding'), fmt(Math.asin(Math.min(1, S.fbN2 / S.fbN1)) / DEG) + '°']); }
@@ -1006,7 +1020,7 @@
       if (S.view === 'lenses' && BENCH) {
         var m = BENCH.map;
         if (drag.kind === 'tip') { S.obj.x = Math.min(S.lenses.length ? sortedLenses()[0].x - 0.2 : 0, Math.round(m.iX(x) * 10) / 10); S.obj.h = Math.round(m.iY(y) * 10) / 10; }
-        else if (drag.kind === 'lens') { drag.lens.x = Math.round(m.iX(x) * 10) / 10; syncLensCtl(); }
+        else if (drag.kind === 'lens') { drag.lens.x = Math.round(m.iX(x) * 10) / 10; objLeft(); syncLensCtl(); }
         else if (drag.kind === 'screen') S.screen.x = Math.round(m.iX(x) * 10) / 10;
         else if (drag.kind === 'pan') S.cx = drag.cx0 - (x - drag.x0) / m.s;
       } else if (S.view === 'mirror') {
@@ -1068,7 +1082,7 @@
     /* --- mirror --- */
     var bMir = mk('div'); ctl.ryBoxMir = bMir;
     bMir.appendChild(sectionTitle('Mirror'));
-    ctl.ryMR = sliderCtl(-60, 60, 1, -S.mR, function (v) { if (Math.abs(v) < 4) v = v < 0 ? -4 : 4; S.mR = -v; render(); });
+    ctl.ryMR = sliderCtl(-60, 60, 1, -S.mR, function (v) { if (Math.abs(v) < 4) v = v < 0 ? -4 : 4; S.mR = -v; render(); return v; });
     bMir.appendChild(field('radius R (cm), > 0 concave', ctl.ryMR.node));
     bMir.appendChild(field('', checkbox('exact parallel beam (caustic)', S.mExact, function (v) { S.mExact = v; render(); if (VF.UI.refreshHud) VF.UI.refreshHud(); })));
     bMir.appendChild(field('', checkbox('parabolic instead of spherical', S.mParab, function (v) { S.mParab = v; render(); })));
@@ -1094,8 +1108,8 @@
     ctl.ryPartial = checkbox('partial reflections (Fresnel)', S.partial, function (v) { S.partial = v; render(); });
     bTr.appendChild(field('', ctl.ryPartial));
     ctl.ryLensBox = mk('div');
-    ctl.ryR1 = sliderCtl(-40, 40, 0.5, S.lR1, function (v) { S.lR1 = Math.abs(v) < 4.6 ? (v < 0 ? -4.6 : 4.6) : v; render(); });
-    ctl.ryR2 = sliderCtl(-40, 40, 0.5, S.lR2, function (v) { S.lR2 = Math.abs(v) < 4.6 ? (v < 0 ? -4.6 : 4.6) : v; render(); });
+    ctl.ryR1 = sliderCtl(-40, 40, 0.5, S.lR1, function (v) { S.lR1 = Math.abs(v) < 4.6 ? (v < 0 ? -4.6 : 4.6) : v; render(); return S.lR1; });
+    ctl.ryR2 = sliderCtl(-40, 40, 0.5, S.lR2, function (v) { S.lR2 = Math.abs(v) < 4.6 ? (v < 0 ? -4.6 : 4.6) : v; render(); return S.lR2; });
     ctl.ryAp = sliderCtl(1, 4.5, 0.1, S.beamH, function (v) { S.beamH = v; render(); });
     ctl.ryLensBox.appendChild(field('R₁ front surface (cm)', ctl.ryR1.node, '±40 ≈ flat'));
     ctl.ryLensBox.appendChild(field('R₂ back surface (cm)', ctl.ryR2.node));
@@ -1141,14 +1155,16 @@
     lensBox.innerHTML = ''; lensCtls = [];
     S.lenses.forEach(function (L, i) {
       var row = mk('div', { 'class': 'part-row' });
-      var fS = sliderCtl(-40, 40, 0.5, L.f, function (v) { if (Math.abs(v) < 1) v = v < 0 ? -1 : 1; L.f = v; render(); });
-      var xS = sliderCtl(-60, 60, 0.5, L.x, function (v) { L.x = v; render(); });
+      var fS = sliderCtl(-40, 40, 0.5, L.f, function (v) { if (Math.abs(v) < 1) v = v < 0 ? -1 : 1; L.f = v; render(); return v; });
+      var xS = sliderCtl(-60, 60, 0.5, L.x, function (v) { L.x = v; objLeft(); render(); });
       row.appendChild(field(T('Lens') + ' ' + (i + 1) + ': f (cm)', fS.node, '< 0 diverging'));
       row.appendChild(field('position x (cm)', xS.node));
       if (S.lenses.length > 1) row.appendChild(button('remove', '', function () { S.lenses.splice(i, 1); rebuildLensCtls(); render(); }));
       lensBox.appendChild(row); lensCtls.push({ f: fS, x: xS });
     });
   }
+  /* a lens moved past the object pushes it along: the object stays in front of the first lens (as when dragging its tip) */
+  function objLeft() { S.obj.x = Math.min(S.obj.x, sortedLenses()[0].x - 0.2); }
   function syncLensCtl() { S.lenses.forEach(function (L, i) { if (lensCtls[i]) { syncSlider(lensCtls[i].f, L.f); syncSlider(lensCtls[i].x, L.x); } }); }
   function syncVisibility() {
     if (!ctl.ryBoxLens) return;
@@ -1206,7 +1222,7 @@
   VF.extraTests = VF.extraTests || [];
   VF.extraTests.push(function (ok, approx) {
     /* thin lens: g = 30, f = 10 → b = 15, m = −0.5 */
-    var keep = JSON.stringify({ l: S.lenses, o: S.obj });
+    var keep = { l: S.lenses, o: S.obj };          /* the very objects: the panel's controls are bound to them */
     S.lenses = [{ x: 0, f: 10 }]; S.obj = { x: -30, h: 2, inf: false, ang: 0 };
     var im = images(sortedLenses())[0];
     ok('Rays: thin lens g = 30, f = 10 → b = 15, m = −½', approx(im.b, 15, 1e-9) && approx(im.m, -0.5, 1e-9));
@@ -1216,7 +1232,14 @@
     /* Kepler telescope is afocal with Γ = −f1/f2 */
     var Mk = systemMatrix([{ x: 0, f: 20 }, { x: 25, f: 5 }]);
     ok('Rays: Kepler telescope afocal, Γ = −4', approx(Mk[1][0], 0, 1e-12) && approx(Mk[1][1], -4, 1e-12));
-    var restore = JSON.parse(keep); S.lenses = restore.l; S.obj = restore.o;
+    /* object at infinity: the image lies in the focal plane; an afocal pair sends it back to infinity */
+    S.obj = { x: -30, h: 2, inf: true, ang: 5 };
+    var imInf = images(sortedLenses())[0];
+    ok('Rays: object at infinity → b = f, y′ = f·tan(field angle)', approx(imInf.b, 10, 1e-9) && approx(imInf.h, 10 * Math.tan(5 * DEG), 1e-9));
+    S.lenses = [{ x: -12, f: 20 }, { x: 13, f: 5 }];
+    var imK = images(sortedLenses());
+    ok('Rays: Kepler telescope images infinity to b₁ = f₁, then to infinity', approx(imK[0].b, 20, 1e-9) && imK[1].inf === true);
+    S.lenses = keep.l; S.obj = keep.o;
     /* exact tracer: a paraxial ray through a thin-ish BK7 lens focuses at the lensmaker f */
     var save = { R1: S.lR1, R2: S.lR2, D: S.lD, Ap: S.lAp, glass: S.glass, boost: S.boost };
     S.lR1 = 50; S.lR2 = -50; S.lD = 0.2; S.lAp = 4; S.glass = 'BK7'; S.boost = 1;
@@ -1230,6 +1253,10 @@
     /* rainbow: primary bow at ≈ 42° for n = 1.333 */
     var nw = 1.333, bmin = Math.sqrt((4 - nw * nw) / 3);
     ok('Rays: primary rainbow angle ≈ 42.1°', approx(rbTheta(bmin, nw, 1) / DEG, 42.1, 0.2));
+    ok('Rays: water n_D = 1.333, n_F − n_C = 0.0060', approx(O.nWater(589.3), 1.333, 5e-4) && approx(O.nWater(486.1) - O.nWater(656.3), 0.006, 2e-4));
+    /* a lens whose surfaces meet inside the nominal aperture ends at that edge */
+    var Le = lensObj(5, -5, 3.5, 4.5, function () { return 1.5; });
+    ok('Rays: strongly curved lens ends where its surfaces meet', approx(Le.edge, Math.sqrt(25 - 3.25 * 3.25), 1e-6) && lensObj(12, -12, 3.5, 4.5, function () { return 1.5; }).edge === 4.5);
   });
 
 })(window.VF = window.VF || {});

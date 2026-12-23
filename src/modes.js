@@ -101,7 +101,7 @@
         if (Math.abs(v[i]) > mx) { mx = Math.abs(v[i]); mi = i; }
       }
       if (v[mi] < 0) for (i = 0; i < n; i++) v[i] = -v[i];
-      omega[j] = Math.sqrt(Math.max(0, d[col]));                           /* ω² may be −1e−16 */
+      omega[j] = d[col] > 1e-12 * d[idx[n - 1]] ? Math.sqrt(d[col]) : 0;   /* a zero mode's ω² is ±1e−16 rounding */
       phi[j] = v;
     }
     return { n: n, m: m, springs: springs, gl: gl, omega: omega, phi: phi };

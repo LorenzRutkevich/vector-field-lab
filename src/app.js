@@ -1,5 +1,5 @@
 /* =============================================================================
- * app.js: bootstrap. Build the renderer, run self-tests, wire the UI
+ * app.js: bootstrap. Build the renderer, wire the UI, then run the self-tests
  * ========================================================================== */
 (function () {
   'use strict';
@@ -16,12 +16,12 @@
   }
   function txt(id) { var e = document.getElementById(id); return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }
 
-  /* save the current 3-D view as a captioned PNG (3D image + expression + stats + watermark) */
+  /* save the current view as a captioned PNG (image + expression + stats + watermark) */
   function saveImage(viz) {
     /* the Optics labs draw on their own 2-D canvas, not the WebGL one */
     var url = (window.VF.OptView && window.VF.OptView.isActive()) ? window.VF.OptView.capture() : viz.captureImage();
     var light = document.documentElement.getAttribute('data-theme') === 'light';
-    var bg = light ? '#eef1f6' : '#0b0e14', fg = light ? '#1b2330' : '#e2e8f2', sub = light ? '#5f6b82' : '#8b96ab';
+    var bg = light ? '#f3f3f1' : '#111214', fg = light ? '#1b1c1f' : '#e8e8e6', sub = light ? '#666870' : '#9d9ea3';
     var caption = txt('ov-formula'), subcap = txt('ov-stats');
     var img = new Image();
     img.onload = function () {
@@ -53,69 +53,51 @@
     if (document.readyState !== 'loading') fn();
     else document.addEventListener('DOMContentLoaded', fn);
   }
+  function stored(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+
+  /* The self-tests check the maths (parser, autodiff, solvers …) on this very
+     browser. They take the better part of a second, so they run once the first
+     picture is on screen instead of holding it back. */
+  function scheduleSelfTests(VF) {
+    function report(res) {
+      var fails = res.results.filter(function (r) { return !r.pass; });
+      if (fails.length) console.warn('Self-test failures:', fails);
+      VF.selfTest = res;                 /* for the console, and for automated checks */
+      if (VF.UI && VF.UI.showTests) VF.UI.showTests(res);
+    }
+    function crashed(te) {
+      console.error('Self-tests crashed', te);
+      report({ passed: 0, total: 1, results: [{ name: 'self-tests crashed: ' + (te && te.message || te), pass: false }] });
+    }
+    /* in idle-time slices: the suite is a second of work, and run in one piece
+       it froze the page just as the first picture invited a drag */
+    function start() {
+      try {
+        if (VF.runTestsSliced) VF.runTestsSliced(report);
+        else report(VF.runTests());
+      } catch (te) { crashed(te); }
+    }
+    /* two frames: the first picture has certainly been painted */
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { requestAnimationFrame(start); });
+    else setTimeout(start, 200);
+  }
 
   ready(function () {
     var VF = window.VF;
     if (!window.THREE) { showFatal('Three.js failed to load (vendor/three.min.js).'); return; }
     if (!VF || !VF.Viz) { showFatal('Application scripts failed to load.'); return; }
 
-    /* self tests -> badge (run first, independent of WebGL) */
     try {
-      var res = VF.runTests();
-      var badge = document.getElementById('diag-badge');
-      var allPass = res.passed === res.total;
-      badge.textContent = (allPass ? '✓ ' : '✕ ') + res.passed + '/' + res.total;
-      badge.className = 'diag ' + (allPass ? 'ok' : 'fail');
-      var fails = res.results.filter(function (r) { return !r.pass; });
-      badge.title = allPass ? 'all self-tests passed' : ('failing:\n' + fails.map(function (r) { return '• ' + r.name; }).join('\n'));
-      if (!allPass) console.warn('Self-test failures:', fails);
-    } catch (te) { console.error('Self-tests crashed', te); }
-
-    try {
+      var root = document.documentElement;
       var canvas = document.getElementById('gl');
       var viz = new VF.Viz(canvas);
       VF._viz = viz;   /* expose for console/debugging */
 
+      /* labs find their tab and panel by id (tab-<key>, panel-<key>); this map
+         holds only the shared pieces */
       var dom = {
-        panelFields: document.getElementById('panel-fields'),
-        panelMatrix: document.getElementById('panel-matrix'),
-        panelFunctions: document.getElementById('panel-functions'),
-        panelManifolds: document.getElementById('panel-manifolds'),
-        panelMinkowski: document.getElementById('panel-minkowski'),
-        panelQuantum: document.getElementById('panel-quantum'),
-        panelPhase: document.getElementById('panel-phase'),
-        panelFourier: document.getElementById('panel-fourier'),
-        panelWaves: document.getElementById('panel-waves'),
-        panelModes: document.getElementById('panel-modes'),
-        panelScatter: document.getElementById('panel-scatter'),
-        panelCharges: document.getElementById('panel-charges'),
-        panelSpin: document.getElementById('panel-spin'),
-        panelAtom: document.getElementById('panel-atom'),
-        panelRigid: document.getElementById('panel-rigid'),
-        panelKepler: document.getElementById('panel-kepler'),
-        panelChaos: document.getElementById('panel-chaos'),
-        panelSeq: document.getElementById('panel-seq'),
-        panelCplx: document.getElementById('panel-cplx'),
+        panel: document.getElementById('panel'),
         panelPoints: document.getElementById('panel-points'),
-        tabFields: document.getElementById('tab-fields'),
-        tabMatrix: document.getElementById('tab-matrix'),
-        tabFunctions: document.getElementById('tab-functions'),
-        tabManifolds: document.getElementById('tab-manifolds'),
-        tabMinkowski: document.getElementById('tab-minkowski'),
-        tabQuantum: document.getElementById('tab-quantum'),
-        tabPhase: document.getElementById('tab-phase'),
-        tabFourier: document.getElementById('tab-fourier'),
-        tabWaves: document.getElementById('tab-waves'),
-        tabModes: document.getElementById('tab-modes'),
-        tabScatter: document.getElementById('tab-scatter'),
-        tabCharges: document.getElementById('tab-charges'),
-        tabSpin: document.getElementById('tab-spin'),
-        tabAtom: document.getElementById('tab-atom'),
-        tabRigid: document.getElementById('tab-rigid'),
-        tabKepler: document.getElementById('tab-kepler'),
-        tabChaos: document.getElementById('tab-chaos'),
-        tabSeq: document.getElementById('tab-seq'),
-        tabCplx: document.getElementById('tab-cplx'),
         hudHint: document.getElementById('hud-hint'),
         err: document.getElementById('ov-error'),
         formula: document.getElementById('ov-formula'),
@@ -128,10 +110,12 @@
         cbLabel: document.getElementById('cb-label')
       };
 
-      /* language: restore saved choice BEFORE building panels so they build translated */
-      var savedLang = 'en';
-      try { savedLang = localStorage.getItem('vf-lang') || 'en'; } catch (e) {}
-      if (VF.I18n) VF.I18n.setLang(savedLang);
+      /* language and theme are restored BEFORE the panels are built and the
+         first picture is drawn, so nothing is built or drawn twice. (The theme
+         attribute itself was set by the inline script in index.html.) */
+      if (VF.I18n) VF.I18n.setLang(stored('vf-lang') || 'en');
+      var theme = root.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      viz.setTheme(theme);
 
       VF.UI.init(viz, dom);
 
@@ -140,29 +124,25 @@
         VF.UI.setLanguage(VF.I18n.getLang() === 'de' ? 'en' : 'de');
       });
 
-      /* theme toggle (persisted) */
-      var themeBtn = document.getElementById('btn-theme');
-      function applyTheme(mode) {
-        document.documentElement.setAttribute('data-theme', mode);
+      /* theme toggle (remembered once chosen; until then it follows the system) */
+      function applyTheme(mode, remember) {
+        root.setAttribute('data-theme', mode);
         VF.UI.setTheme(mode);
-        themeBtn.textContent = mode === 'light' ? '☾' : '☀';
-        try { localStorage.setItem('vf-theme', mode); } catch (e) {}
+        if (remember) { try { localStorage.setItem('vf-theme', mode); } catch (e) {} }
       }
-      var saved = 'dark';
-      try { saved = localStorage.getItem('vf-theme') || 'dark'; } catch (e) {}
-      applyTheme(saved);
-      themeBtn.addEventListener('click', function () {
-        applyTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+      document.getElementById('btn-theme').addEventListener('click', function () {
+        applyTheme(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light', true);
       });
+      if (window.matchMedia) {
+        var mq = window.matchMedia('(prefers-color-scheme: light)');
+        var follow = function (e) { if (!stored('vf-theme')) applyTheme(e.matches ? 'light' : 'dark', false); };
+        if (mq.addEventListener) mq.addEventListener('change', follow); else if (mq.addListener) mq.addListener(follow);
+      }
 
-      document.getElementById('btn-reset').addEventListener('click', function () {
-        if (VF.UI && VF.UI.resetView) VF.UI.resetView(); else viz.controls.reset();
-      });
+      document.getElementById('btn-reset').addEventListener('click', function () { VF.UI.resetView(); });
       document.getElementById('btn-save').addEventListener('click', function () { saveImage(viz); });
-      var help = document.getElementById('help');
-      document.getElementById('btn-help').addEventListener('click', function () { help.classList.remove('hidden'); });
-      document.getElementById('btn-close-help').addEventListener('click', function () { help.classList.add('hidden'); });
-      help.addEventListener('click', function (e) { if (e.target === help) help.classList.add('hidden'); });
+
+      scheduleSelfTests(VF);
     } catch (e) {
       showFatal(String(e && e.stack || e));
       console.error(e);
